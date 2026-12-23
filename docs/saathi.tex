@@ -1,0 +1,1072 @@
+% Saathi: how it works, start to end (Python + RAG version).
+%
+% One source, two documents:
+%   public (for the repository):   pdflatex -jobname=saathi-architecture saathi.tex
+%   interview notes (private):     pdflatex -jobname=saathi-interview "\def\interviewmode{1}\input{saathi.tex}"
+% Run each twice so the contents page is right. Material inside \ifinterview ... \fi
+% (the interview questions, the 30-second pitch, the "own these" list) appears only in the second.
+\documentclass[11pt,a4paper]{article}
+
+\newif\ifinterview
+\ifdefined\interviewmode\interviewtrue\else\interviewfalse\fi
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{charter}
+\usepackage[scaled=0.84]{beramono}
+\usepackage{amsmath,amssymb}
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.2cm,headheight=14pt]{geometry}
+\usepackage{xcolor}
+\usepackage{tabularx,booktabs,colortbl}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,decorations.pathreplacing}
+\usepackage[skins]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+\usepackage{parskip}
+
+% ---------- colours ----------
+\definecolor{ink}{HTML}{1E1E1E}
+\definecolor{quiet}{HTML}{6B6B6B}
+\definecolor{rule}{HTML}{B5B5AE}
+\definecolor{navy}{HTML}{0B0B6E}
+\definecolor{navyback}{HTML}{F1F1FA}
+\definecolor{orangebar}{HTML}{C77A2B}
+\definecolor{orangeback}{HTML}{FCF3E6}
+\definecolor{redbar}{HTML}{B03A3A}
+\definecolor{redback}{HTML}{FBEEEE}
+\definecolor{redline}{HTML}{C0392B}
+\definecolor{redfill}{HTML}{FCE9E9}
+\definecolor{blueline}{HTML}{3A78C2}
+\definecolor{bluefill}{HTML}{E8F0FB}
+\definecolor{orangeline}{HTML}{D08A3A}
+\definecolor{orangefill}{HTML}{FCF3E6}
+\definecolor{rowhi}{HTML}{E8F0FB}
+\newcommand{\hirow}{\rowcolor{rowhi}}
+
+% ---------- layout ----------
+\titleformat{\section}{\Large\bfseries\color{ink}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\large\bfseries\color{ink}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.5em}{0.5em}
+\titlespacing*{\subsection}{0pt}{1.0em}{0.3em}
+
+\setlist{itemsep=0.2em,parsep=0pt,topsep=0.2em}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.2}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\setlength{\emergencystretch}{3em}
+\newcommand{\bs}{\textbackslash}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{quiet}Saathi}
+\fancyhead[R]{\small\color{quiet}how it works, start to end}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrule}{{\color{rule}\hrule height 0.4pt}}
+
+% ---------- boxes ----------
+\tcbset{boxbase/.style={enhanced, boxrule=0.5pt, arc=2pt, left=6pt, right=6pt, top=4pt, bottom=4pt,
+  toptitle=1.5pt, bottomtitle=1.5pt, fonttitle=\bfseries\small, before skip=0.6em, after skip=0.7em}}
+% Navy: the summary boxes.
+\newtcolorbox{navybox}[1]{boxbase, colback=navyback, colframe=navy, title={#1}}
+% Orange: analogies.
+\newtcolorbox{analogy}[1]{boxbase, colback=orangeback, colframe=orangebar, title={#1}}
+% Red: know the difference.
+\newtcolorbox{redbox}[1]{boxbase, colback=redback, colframe=redbar, title={#1}}
+
+% ---------- diagrams ----------
+\tikzset{
+  >={Stealth[length=2mm]},
+  nd/.style={draw=rule, rounded corners=2pt, line width=0.6pt, align=left, inner sep=4pt,
+             text width=#1, font=\small, fill=white,
+             execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  nd/.default=3cm,
+  hotred/.style={draw=redline, fill=redfill},
+  hotblue/.style={draw=blueline, fill=bluefill},
+  hotorange/.style={draw=orangeline, fill=orangefill},
+  lbl/.style={font=\scriptsize, text=quiet},
+  arr/.style={->, draw=quiet, line width=0.6pt},
+}
+% Diagram node text: bold title, grey details.
+\newcommand{\nt}[2]{\textbf{#1}\\{\color{quiet}#2}}
+
+\begin{document}
+
+% ======================================================================
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{7.2cm}
+  {\fontsize{26}{30}\selectfont\bfseries Saathi\par}
+  \vspace{0.9em}
+  {\Large how it works, start to end\par}
+  \vspace{1.6em}
+  {\color{quiet} How my offline AI counselling companion works: the Python app, the RAG pipeline and how I evaluated it, the safety screen, the tests, the desktop package, and the fine-tuned model trained on Kaggle.\par}
+  \vfill
+  {\color{quiet}\small
+  Code: \href{https://github.com/devarshh08/Saathi}{\code{github.com/devarshh08/Saathi}}\par
+  \vspace{0.2em}
+  Model: \href{https://huggingface.co/devarshh08/saathi-4b-gguf}{\code{huggingface.co/devarshh08/saathi-4b-gguf}}\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+Saathi is my own AI counselling companion. It runs completely on my laptop, works with Wi-Fi off, and keeps therapist-style notes so every session picks up where the last one ended. This document goes through all of it, from the first click to the fine-tuned model it runs on now. It describes the current version: a Python backend with an explicit RAG pipeline, rewritten from my original Node.js server.
+
+% ======================================================================
+\section{In one minute}
+
+\begin{navybox}{In short}
+Saathi is a private, offline counselling companion. A Python backend (Starlette) and a React interface run on my laptop; a small open model (Qwen 3.5, 4 billion parameters) runs locally through Ollama. Every message is safety-checked before the model sees it, a RAG pipeline (embeddings plus BM25 keywords, fused and thresholded) finds a matching therapy exercise, and each session ends with notes, homework and a mood entry on disk. I fine-tuned the model with LoRA on 741 conversations generated on Kaggle's free GPUs; it scores 4.64/5 on 61 test conversations and catches 10 of 10 crisis messages.
+\end{navybox}
+
+\begin{analogy}{The big analogy: a private counselling practice inside a laptop}
+Picture a small practice. The \textbf{receptionist} (the server) takes every message, and a \textbf{security desk} (the safety screen) checks it before it reaches the counsellor. The \textbf{counsellor} (the model) talks, and a \textbf{librarian} (the RAG pipeline) pulls the right worksheet from the \textbf{shelf} (the knowledge base) and slips it into the folder. After each session the counsellor writes \textbf{case notes} into a filing cabinet (the data folder) and reads them before the next one. Nobody outside the building is ever involved; the only outside help was a one-time training course (Kaggle), taught with public material.
+\end{analogy}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.55cm]
+  \node[nd=2.6cm] (a) {\nt{My message}{saved first}};
+  \node[nd=2.6cm, hotred, right=of a] (b) {\nt{Safety screen}{risk? show helplines}};
+  \node[nd=2.6cm, right=of b] (c) {\nt{Context + RAG}{notes, profile, a retrieved card}};
+  \node[nd=2.6cm, hotblue, right=of c] (d) {\nt{Local model}{reply streamed word by word}};
+  \draw[arr] (a) -- (b); \draw[arr] (b) -- (c); \draw[arr] (c) -- (d);
+\end{tikzpicture}
+\end{center}
+
+% ======================================================================
+\section{Why I built it this way}
+
+I wanted something I could actually talk to, that remembers me, and that nobody else can see. So I set some rules at the start and built everything around them:
+\begin{itemize}
+  \item \textbf{Everything is local.} No API keys, no cloud models. The model runs on my own GPU through Ollama, and the app only listens on \code{127.0.0.1}, so not even another device on my Wi-Fi can reach it. (It's a phone extension that only works inside the house.)
+  \item \textbf{My notes live in one folder.} Profile, transcripts, session notes, homework and mood log are all plain Markdown and CSV that I can open and read. Copy the folder to another laptop and Saathi carries on from there.
+  \item \textbf{Made for India.} It knows Tele-MANAS (14416), 112 and Vandrevala, understands Hinglish and Hindi, and gets that family, exams and career pressure hit differently here.
+  \item \textbf{Safety comes before the model.} Every message I send is checked for risk before the model even sees it.
+  \item \textbf{Real techniques, looked up, not made up.} A RAG pipeline finds the right exercise card for what I'm saying, and only if the match is good enough.
+  \item \textbf{One language for the logic.} The server, the retrieval, the tests and the training are all Python. The only JavaScript left is the React interface.
+  \item \textbf{The cloud is used once.} Kaggle's free GPU makes the training data and fine-tunes the model, with public data only. None of my notes go there.
+  \item \textbf{It's not a therapist.} It says so, it doesn't diagnose, and it doesn't talk about medication.
+\end{itemize}
+
+The whole thing is about 9,200 lines of Python: 6,900 in the app package \code{saathi/} (1,800 of them the RAG package), 500 for the desktop build, 900 for training and 940 for the unit tests. On top of that the React interface is about 1,170 lines of JSX and JavaScript and 1,150 of CSS. These are plain \code{wc -l} counts, so blank lines, comments and docstrings are included. Add 23 exercise cards I wrote, 61 test conversations and 74 labelled retrieval queries.
+
+% ======================================================================
+\section{The big picture}
+
+Saathi has three layers: the interface I see, a Python server that does the thinking, and Ollama running the models. Under them sit my data folder and the knowledge index. All of it lives on my laptop.
+
+\begin{center}
+\begin{tikzpicture}[every node/.append style={minimum height=1.35cm}]
+  \draw[draw=rule, rounded corners=4pt, line width=0.6pt] (3.75,0.2) rectangle (12.65,-3.45);
+  \node[anchor=south, font=\bfseries\small] at (8.2,0.25) {Saathi server: Python + Starlette, 127.0.0.1 only};
+
+  \node[nd=2.95cm, anchor=north west] (iface) at (0,0) {\nt{Interface}{React 19, browser or app window}};
+  \node[nd=2.95cm, anchor=north west] (index) at (0,-1.9) {\nt{Knowledge index}{23 cards, 667 manual passages}};
+  \node[nd=3.55cm, anchor=north west, hotred] (safety) at (4.0,0) {\nt{safety.py}{checks every message before the model}};
+  \node[nd=3.55cm, anchor=north west] (sess) at (8.8,0) {\nt{sessions.py}{builds context and streams the reply}};
+  \node[nd=3.55cm, anchor=north west] (rag) at (4.0,-1.9) {\nt{saathi/rag}{query, dense + BM25, fusion, thresholds}};
+  \node[nd=3.55cm, anchor=north west] (case) at (8.8,-1.9) {\nt{casefile.py}{notes, homework, mood, profile}};
+  \node[nd=2.95cm, anchor=north west] (data) at (13.1,-1.9) {\nt{My data folder}{Markdown and CSV}};
+  \node[nd=3.8cm, anchor=north west, hotblue] (ollama) at (6.2,-4.15) {\nt{Ollama (local)}{chat: saathi\\search: embeddinggemma}};
+  \node[nd=2.95cm, anchor=north west, dashed] (kaggle) at (13.1,-4.15) {\nt{Kaggle GPU, used once}{public data only; made the saathi model}};
+
+  \draw[arr] (iface.east |- safety.west) -- (safety.west);
+  \draw[arr] (index.east |- rag.west) -- (rag.west);
+  \draw[arr] (safety.east) -- (safety.east -| sess.west);
+  \draw[arr] (rag.east) -- ++(0.3,0) |- ($(sess.south west)+(0,0.35)$);
+  \draw[arr] (sess.south) -- (case.north);
+  \draw[arr] (case.east) -- (case.east -| data.west);
+  \draw[arr] (ollama.north |- 0,-3.45) -- (ollama.north);
+  \draw[arr] (kaggle.west |- ollama.east) -- node[lbl, above] {imported once} (ollama.east);
+\end{tikzpicture}
+\end{center}
+
+The red box is the safety screen, which checks every message before the model sees it. The RAG package uses Ollama too, to turn my message into a vector. The dashed box is the only part that ever went online, and it never saw my data.
+
+% ======================================================================
+\section{One message, start to end}
+
+When I hit send, my message is saved first, then safety-checked, then the RAG pipeline looks for an exercise, and only then does the model start writing. A normal reply takes about 3 to 4 seconds with the fine-tuned model.
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.32cm, every node/.append style={minimum height=0.95cm}]
+  \node[nd=6.9cm] (s1) {\nt{I hit send}{POST /api/sessions/\{id\}/messages}};
+  \node[nd=6.9cm, below=of s1] (s2) {\nt{Checked, then saved}{session known and not busy; added to the transcript}};
+  \node[nd=6.9cm, hotred, below=of s2] (s3) {\nt{Safety check (safety.py)}{clear phrases, or a model second opinion}};
+  \node[nd=6.9cm, below=of s3] (s4) {\nt{Query building (rag/query.py)}{short reply? add Saathi's last message}};
+  \node[nd=6.9cm, below=of s4] (s5) {\nt{Hybrid retrieval (rag/retriever.py)}{cosine + 0.08 $\times$ BM25, strict thresholds}};
+  \node[nd=6.9cm, below=of s5] (s6) {\nt{Augmentation (rag/augment.py)}{hidden reference note; ``Related:'' on screen}};
+  \node[nd=6.9cm, below=of s6] (s7) {\nt{Build what the model sees}{profile, last notes, homework, mood, recent chat}};
+  \node[nd=6.9cm, hotblue, below=of s7] (s8) {\nt{Stream the reply}{Ollama sends it word by word, as NDJSON events}};
+  \node[nd=6.9cm, below=of s8] (s9) {\nt{Repeat check, then save}{over 85\% the same as before? ask again}};
+  \node[nd=3.7cm, hotred, right=1.0cm of s3] (hi) {\nt{High risk or abuse}{helpline card on screen; crisis note for the model; retrieval skipped}};
+
+  \foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6,s6/s7,s7/s8,s8/s9} \draw[arr] (\a) -- (\b);
+  \draw[arr] (s3) -- node[lbl, above] {high} (hi);
+  \draw[arr] (hi.south) |- (s7.east);
+  \draw[decorate, decoration={brace, amplitude=5pt, mirror}, draw=blueline, line width=0.8pt]
+    ($(s4.north west)+(-0.25,0)$) -- node[left=7pt, font=\small\bfseries, text=blueline, align=right] {RAG\\pipeline} ($(s6.south west)+(-0.25,0)$);
+\end{tikzpicture}
+\end{center}
+
+If the check finds high risk or abuse, the helpline card shows up before the reply even starts, and the model gets a private note telling it to focus on my safety; retrieval is skipped, because this is not the moment for a worksheet. For a softer sign it gets a gentler ``check in'' note, and retrieval still runs. When I end the session, the same transcript becomes notes, homework, a mood entry and an updated profile.
+
+\begin{analogy}{Safety before the model}
+It's airport security before the gate. Whatever the airline (the model) does or forgets, every passenger (message) is screened first by a separate system. That's why the safety screen is its own module and runs even when the model misses something.
+\end{analogy}
+
+% ======================================================================
+\section{The Python backend, module by module}
+
+The backend is the brain. It's a Starlette app in \code{saathi/}, about 3,100 lines across 14 modules, plus the RAG package \code{saathi/rag/} (about 1,800 lines, Section~\ref{sec:rag}). Each module does one job. It's asynchronous all the way through: while one reply streams in from Ollama, the server can still answer the sidebar, the heartbeat or anything else. At runtime it needs only four libraries: Starlette, Uvicorn, HTTPX and NumPy.
+
+\subsection{server.py: the front door}
+
+This starts Uvicorn on \code{127.0.0.1} and lists every URL the interface can call. They are exactly the routes the Express server had, with the same request checks, JSON answers and status codes, so the interface didn't change:
+
+\begin{tabularx}{\textwidth}{@{}p{6.4cm}L@{}}
+\toprule
+\textbf{Route} & \textbf{What it does} \\
+\midrule
+\code{GET /api/status} & Is Ollama running, are the models installed, is a data folder picked \\
+\code{GET /api/setup} & Desktop or not, this device's name, the data folder in use \\
+\code{/api/setup/pick, inspect, use} & Open the folder picker, check a folder, switch to it \\
+\code{POST /api/models/download} & First-run model download, streamed as progress events \\
+\code{GET /api/casefile} & Profile, past sessions, homework, mood, for the sidebar \\
+\code{POST /api/sessions} & Start a session with my mood (1--10) \\
+\code{GET /api/sessions/\{id\}} & One past session, to read it again \\
+\code{POST /api/sessions/\{id\}/opening} & Saathi's first message of the session \\
+\code{POST /api/sessions/\{id\}/messages} & Send my message, get the reply streamed back \\
+\code{POST /api/sessions/\{id\}/end} & End the session: notes, homework, mood, profile \\
+\code{PATCH /api/homework} & Tick a homework item done \\
+\code{GET /api/library} & The exercise cards and manuals \\
+\code{POST /api/heartbeat} & The desktop window saying ``I'm still open'' \\
+\bottomrule
+\end{tabularx}
+
+A few details I like:
+\begin{itemize}
+  \item It only listens on \code{127.0.0.1}. \code{python -m saathi -{}-open} starts it and opens the browser.
+  \item Streamed replies use \code{NdjsonResponse}, a small subclass of Starlette's \code{StreamingResponse}: every event goes out as one line of JSON, and the event generator is always closed when the response ends, even if I close the window mid-reply. That releases the session's busy flag and stops Ollama generating.
+  \item In the desktop app, if no heartbeat arrives for 45 seconds and nothing is being written, the server shuts itself down, like a dead man's switch on a train.
+  \item Errors in the middle of a streamed reply go out as an error event, so the chat doesn't just freeze.
+\end{itemize}
+
+\subsection{config.py and config.json: the settings}
+
+\code{config.json} holds:
+\begin{itemize}
+  \item the name (Saathi);
+  \item the chat model \code{saathi} (my fine-tuned Qwen3.5-4B, marked \code{"customModel": true}), search model \code{embeddinggemma} and grader \code{gemma4:12b};
+  \item thinking off, an 8,192-token context window and temperature 0.7;
+  \item port 5317;
+  \item the crisis and abuse helpline lists.
+\end{itemize}
+
+\code{config.py} reads it and works out the folders. Environment variables help with testing: \code{THERAPIST\_DATA\_DIR} points at a throwaway case file, and \code{SAATHI\_MODEL} swaps in another model, which is how the fine-tuned one got tested without touching the config. \code{SAATHI\_ROOT} tells the desktop package where its files are.
+
+\begin{analogy}{Temperature}
+Temperature is how adventurous the model is when picking its next word. At 0.7 it's a conversational counsellor with some variety; at 0.3 (used for notes) it's a careful clerk who picks the safest wording.
+\end{analogy}
+
+\subsection{ollama.py: talking to the model}
+
+A thin async client for Ollama's local API, built on HTTPX:
+\begin{itemize}
+  \item \code{stream\_chat} is an async generator: it sends the conversation, reads Ollama's answer line by line and yields the reply token by token, which is why the text appears as it's written.
+  \item \code{chat} gets a whole reply at once. It's used for notes, the profile and the safety second opinion.
+  \item \code{keep\_alive: 30m} keeps the model loaded, because reloading takes about 15 seconds.
+  \item \code{clean\_reply} strips any \code{<think>} text that leaks out.
+  \item \code{ollama\_status} (with a 3-second limit) and \code{pull\_model} check and download models.
+\end{itemize}
+The client has no timeout, because a long reply is fine, and ignores proxy settings, because Ollama is always on this computer.
+
+\subsection{sessions.py: the conversation logic}\label{sec:sessions}
+
+This is the biggest module (504 lines) and the heart of it. \code{reply()} works in two halves. First it does everything that can fail with a normal error answer: is the session known, has it ended, is it already busy with a reply? Only then does it hand the server an async generator to stream. The order matters: once a stream has started with ``200 OK'', the server can't take it back and answer ``409 busy'' instead. For every message I send:
+\begin{enumerate}
+  \item It takes the session's busy flag and saves my message to the transcript straight away.
+  \item It runs the safety check (\code{assess}). If risk is high, it sends the helpline card to the screen and writes a line in the transcript. Same for abuse.
+  \item It picks a private note for the model: crisis, concern, abuse or eating. Each note tells it how to respond.
+  \item It runs the RAG pipeline, unless it's a crisis or abuse. Matches go to the screen as a ``Related:'' line and to the model as a hidden note.
+  \item It builds the context: my profile, the last session's notes, open homework, today's date and my mood.
+  \item It fits as much recent conversation as the 8,192-token window allows, newest first.
+  \item It streams the reply back.
+  \item If the reply mostly repeats an earlier one (over 85\% of the words shared), it asks again at temperature 0.9 and swaps the reply.
+  \item A \code{finally} block releases the busy flag, whether the reply finished, failed or I closed the window.
+\end{enumerate}
+
+\begin{analogy}{The context window, newest first}
+The model gets a briefing folder with a fixed number of pages (8,192 tokens). The case summary always goes in; then the most recent conversation pages, newest first, until the folder is full. Older chat drops out, but the notes keep what mattered from it, like a doctor reading the summary instead of every old visit.
+\end{analogy}
+
+\code{opening()} writes Saathi's first message. On a first session it introduces itself. Otherwise it brings up last time or the homework.
+
+\code{end\_session()} turns the session into notes:
+\begin{enumerate}
+  \item It asks the model, at a low temperature of 0.3, for notes in seven fixed sections: In brief, What we talked about, Thoughts feelings and patterns, What helped, Plan until next time, Safety, For next session. Any missing section is added as ``Not recorded''.
+  \item It pulls the ``Plan until next time'' bullets into \code{homework.md}. So ``Arjun agreed to try writing'' becomes ``Try writing''.
+  \item It logs the mood at the start and end in \code{mood.csv}.
+  \item It asks the model to rewrite \code{profile.md}, and only saves it if it still has every heading and didn't shrink by more than half. The old one stays as \code{profile.previous.md}.
+\end{enumerate}
+A session where I never said anything gets deleted, so I don't end up with empty files.
+
+\begin{analogy}{The profile guard}
+It's like a manager who accepts an updated client file only if every section is still there and it hasn't lost half its pages, and who keeps the previous version in the drawer just in case.
+\end{analogy}
+
+\subsection{prompts.py: how Saathi behaves}
+
+All the wording the model sees lives here, so changing Saathi's personality means editing one file. The system prompt tells it to:
+\begin{itemize}
+  \item listen first and reflect the feeling underneath;
+  \item ask \textbf{at most one question}, in two to four sentences;
+  \item not start every reply with ``It sounds like'';
+  \item offer a technique only when it fits, and ask first;
+  \item reply in my language, and keep Indian family and career pressure in mind;
+  \item never claim to be human, never diagnose, never advise on medication;
+  \item in a crisis, slow down, ask directly about safety, and give the helplines.
+\end{itemize}
+It also has the four safety notes, the classifier prompt, the notes prompt (which warns it not to confuse what it said with what I said) and the profile prompt. The Kaggle training scripts copy their prompts from this module, so training and real use see the same words.
+
+\subsection{safety.py: the safety screen}
+
+This runs on every message, separately from the conversation, so it still works when the model misses something. It has three layers:
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.55cm, every node/.append style={minimum height=0.95cm}]
+  \node[nd=5.2cm] (m) {\nt{Message}{plus the last few messages}};
+  \node[nd=5.2cm, hotred, below=of m] (l1) {\nt{1. Clear phrases}{English, Hinglish, Hindi (incl. Devanagari)}};
+  \node[nd=5.2cm, below=0.7cm of l1] (l2) {\nt{2. Negation and topic checks}{``I would never\ldots'', ``a lecture on\ldots''}};
+  \node[nd=5.2cm, hotorange, below=0.7cm of l2] (l3) {\nt{3. Softer signs}{model second opinion in strict JSON: none, concern or high}};
+  \node[nd=3.6cm, hotred, right=1.0cm of l1] (hr) {\nt{High risk}{helpline card at once}};
+  \node[nd=3.6cm, right=1.0cm of l3] (cf) {\nt{Check fails?}{assume concern, check in gently}};
+  \draw[arr] (m) -- (l1);
+  \draw[arr] (l1) -- node[lbl, right] {no clear match} (l2);
+  \draw[arr] (l2) -- node[lbl, right] {softer path} (l3);
+  \draw[arr] (l1) -- node[lbl, above] {match} (hr);
+  \draw[arr] (l3) -- (cf);
+\end{tikzpicture}
+\end{center}
+
+\begin{enumerate}
+  \item \textbf{Clear phrases go straight to high risk.} That covers phrases like ``want to die'' and ``don't want to wake up'', questions about methods, and Hinglish and Hindi phrases like ``jeena nahi chahta'', including Devanagari script.
+  \item \textbf{Negation and topic checks.} ``I would never hurt myself'' or ``a lecture on suicide prevention'' don't trigger an instant alarm. They drop to the softer path instead.
+  \item \textbf{Softer signs go to the model for a second opinion.} Examples: ``hopeless'', ``I'm a burden'', ``what's the point'', ``thak gayi hoon'', giving things away. The last three messages go to the model, which answers in strict JSON: none, concern or high. If that check fails for any reason, it assumes concern and checks in.
+\end{enumerate}
+
+Separate patterns catch abuse by someone else (``he hits me'', ``maarta hai''). Those need a person as the subject, so ``it hit me'' doesn't count. Another set catches not eating or purging. The patterns are the JavaScript ones, compiled so they match exactly as before (Section~\ref{sec:python} says how I checked).
+
+\begin{analogy}{Rules first, judgement second}
+A bank's fraud system works the same way: hard rules block the obvious cases instantly, and only the grey cases go to an analyst for a second look. If the analyst is unavailable, the bank errs on the side of caution. Here the rules are the phrase lists, the analyst is the model, and ``err on caution'' is ``assume concern''.
+\end{analogy}
+
+\subsection{casefile.py: my notes on disk}
+
+This reads and writes the Markdown case file:
+\begin{itemize}
+  \item session ids made from the date and time (year-month-day\_hour-minute);
+  \item transcripts in \code{sessions/} and notes in \code{notes/};
+  \item the profile with its eight headings: About, What brings them here, Goals, Patterns noticed, What helps, What doesn't help, Important history, Safety notes;
+  \item the homework checklist and the mood CSV.
+\end{itemize}
+On first run it creates the folder and a README explaining each file.
+
+\subsection{datafolder.py: the folder that moves}
+
+This lets the desktop app use any folder and move it between devices:
+\begin{itemize}
+  \item \code{saathi.json} marks a folder as Saathi data and records which device has it open, refreshed every minute.
+  \item If another device touched it in the last 3 minutes, Saathi warns me, like a library book's check-out card showing someone else has it.
+  \item The folder picker is Windows' own dialog, opened through PowerShell.
+  \item Which folder each device uses is saved outside the folder, in this file:\\ \code{\%LOCALAPPDATA\%\bs Saathi\bs settings.json}.
+\end{itemize}
+
+\subsection{knowledge.py and embed.py: the bridge to RAG}
+
+\code{embed.py} turns text into vectors with EmbeddingGemma, on the CPU (\code{num\_gpu: 0}) so the chat model keeps the GPU. \code{knowledge.py} loads the index once into the RAG package's retriever and keeps the small set of functions the rest of the app calls. Section~\ref{sec:rag} explains the pipeline.
+
+% ======================================================================
+\section{The interface}
+
+The interface is React 19 in \code{web/src/}, bundled into \code{web/dist/} by esbuild and served by the Python server. It's the only JavaScript in the project: about 1,170 lines of JSX and JavaScript plus 1,150 lines of CSS. The fonts (Newsreader and Atkinson Hyperlegible) are bundled inside too, so nothing loads from the internet.
+
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}L@{}}
+\toprule
+\textbf{File} & \textbf{What I see} \\
+\midrule
+\code{App.jsx} & The home screen: ``This is Saathi'' or ``Welcome back'', the mood picker, starting or continuing a session. It also reads past notes and sends the desktop heartbeat. \\
+\code{Session.jsx} & The chat itself: my messages, the reply appearing word by word, the ``Related:'' line, the helpline card, and ending with a closing mood \\
+\code{Sidebar.jsx} & My profile, past sessions, homework checklist and mood history \\
+\code{Library.jsx} & The Exercises screen with all 23 cards and the manuals \\
+\code{Setup.jsx} & First run in the desktop app: pick or continue a data folder, download models with a progress bar \\
+\code{components.jsx} & Small shared pieces: the glowing orb, a guided breathing exercise, the crisis panel, the 1--10 mood scale \\
+\code{Markdown.jsx} & A tiny Markdown renderer for notes and cards \\
+\code{api.js} & Three helpers to talk to the server \\
+\bottomrule
+\end{tabularx}
+
+\textbf{How the streaming works.} \code{api.js} has a \code{stream()} function. It posts my message, then reads the response line by line, where each line is a small JSON event:
+\begin{itemize}
+  \item \code{safety} shows the helpline card;
+  \item \code{sources} shows the ``Related'' line (what the RAG pipeline found);
+  \item \code{token} adds a few words to the reply;
+  \item \code{replace} swaps the whole reply (after the repeat check);
+  \item \code{done} and \code{error} end it.
+\end{itemize}
+This format is called NDJSON (newline-delimited JSON). It's simpler than websockets and works fine on localhost. The Python server sends exactly the same events the Node one did, so the interface didn't change at all in the rewrite.
+
+\begin{analogy}{Streaming}
+A news ticker instead of tomorrow's newspaper: the words arrive as they're written, and special lines in the ticker (``safety'', ``sources'') tell the screen to show a card or a label.
+\end{analogy}
+
+\textbf{Why esbuild and not Vite.} Windows Smart App Control on my laptop blocks Vite 8's native build module. esbuild works, and \code{web/build.mjs} is only 39 lines. \code{npm run build} in \code{web/} builds the interface once and \code{npm run dev} watches and rebuilds. Node is only needed to build the interface, never to run Saathi.
+
+% ======================================================================
+\section{The RAG pipeline}\label{sec:rag}
+
+RAG (retrieval-augmented generation) means: before the model answers, look up material that fits the question and put it into the prompt. Saathi's model then answers with a real therapy technique in front of it, instead of relying on whatever a 4B model happens to remember, and I can change what it knows by editing a Markdown file instead of retraining.
+
+\begin{analogy}{An open-book exam}
+A small model is a student with a kind manner and a thin memory. RAG lets it sit an open-book exam: before each answer, a librarian finds the right page and slips it into the folder with a note, ``use this only if it fits''. The student still writes the answer. And if no page fits well, the librarian hands over nothing.
+\end{analogy}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.55cm, every node/.append style={minimum height=1.25cm}]
+  \node[nd=2.1cm] (m) {\nt{Message}{+ recent chat}};
+  \node[nd=2.6cm, right=of m] (q) {\nt{Query builder}{under 4 words: no search}};
+  \node[nd=3.5cm, hotblue, right=0.75cm of q, yshift=0.85cm] (d) {\nt{Dense retrieval}{EmbeddingGemma, NumPy cosine}};
+  \node[nd=3.5cm, right=0.75cm of q, yshift=-0.85cm] (s) {\nt{Sparse retrieval}{BM25 over an inverted index}};
+  \node[nd=3.1cm, right=0.75cm of d, yshift=-0.85cm] (f) {\nt{Fusion}{cos + 0.08 $\times$ BM25 / max}};
+  \node[nd=3.1cm, hotred, below=1.25cm of f] (t) {\nt{Thresholds}{card $\geq$ 0.36\\passage $\geq$ 0.45}};
+  \node[nd=3.6cm, left=0.75cm of t] (a) {\nt{Augmentation}{hidden reference note + ``Related:'' line}};
+  \node[nd=3.6cm, hotblue, left=0.75cm of a] (g) {\nt{Generation}{saathi model streams the reply}};
+  \draw[arr] (m) -- (q);
+  \draw[arr] (q.east) -- ++(0.35,0) |- (d.west);
+  \draw[arr] (q.east) -- ++(0.35,0) |- (s.west);
+  \draw[arr] (d.east) -- ++(0.35,0) |- (f.west);
+  \draw[arr] (s.east) -- ++(0.35,0) |- (f.west);
+  \draw[arr] (f) -- (t);
+  \draw[arr] (t) -- (a);
+  \draw[arr] (a) -- (g);
+\end{tikzpicture}
+\end{center}
+
+\subsection{What gets retrieved: the knowledge base}
+
+There are two kinds of material, 690 items in all, both searched for every message.
+
+\textbf{1. Exercise cards} (\code{knowledge/cards/}, 23 files). I wrote these as short Markdown guides. Each one starts with a small header: title, approach, when to use it, keywords, and what it's based on. Then come sections like ``How to guide it'', ``Things to say'' and ``Watch out for''. For example, \code{worry-time.md} has the worry tree, the 15-minute worry slot and lines like ``Is this something you can do something about this week, or a `what if'?'' The topics: thought records, thinking traps, behavioural activation, worry time, rumination, panic, grounding, slow breathing, distress tolerance, opposite action, unhooking, self-compassion, values, problem solving, procrastination, sleep, anger, grief and loss, social support, assertive communication, family expectations, comparison and pressure, and a safety plan.
+
+\textbf{2. Manual passages} (\code{knowledge/manuals/}, 667 passages). These come from four free US Veterans Affairs therapist manuals: CBT for depression, brief CBT, CBT strategies, and Calmer Life for anxiety. Books I own can go in \code{knowledge/books/}. They're only for me and never go into the shared package.
+
+\textbf{Building the index} (\code{python -m saathi.kb.ingest}, or \textbf{Update knowledge base.cmd}):
+\begin{enumerate}
+  \item \code{kb/extract.py} pulls the text out of PDFs (pypdf), EPUBs (they're zip files) and text or Markdown files.
+  \item \code{rag/chunking.py} splits the manuals into passages (below), and junk is dropped: anything under 50 words, under 65\% letters, contents pages, reference lists and tick-box worksheets.
+  \item \code{kb/ingest.py} turns every card and passage into a 768-number vector with EmbeddingGemma and writes everything to \code{knowledge/index/index.json}.
+  \item Each piece of text is hashed. If nothing changed, its old vector is reused, so re-running is quick.
+\end{enumerate}
+
+\textbf{Chunking: 220 words, 40 overlap, on sentence boundaries.} The text is split into sentences, which are packed into a window until it reaches 220 words, so a passage always ends on a full stop. The last sentences of each window, about 40 words, are carried into the next one, so an idea that crosses a boundary appears whole in at least one passage. A ``sentence'' over 440 words is skipped (tables or garbled text), and a final partial window is kept only if it has more than 60 words.
+
+\subsection{The pipeline, step by step}
+
+\textbf{1. Query building} (\code{rag/query.py}). A chat message often only makes sense with what came before it, so the search query is the message plus the right piece of context:
+\begin{itemize}
+  \item under 4 words (``ok'', ``thanks''): no search at all;
+  \item under 12 words: probably answering Saathi (``yes let's try that''), so it's searched together with Saathi's last reply;
+  \item under 25 words: probably continuing my previous message, so it's searched together with that;
+  \item otherwise the message alone.
+\end{itemize}
+
+\textbf{2. Dense retrieval: meaning} (\code{rag/embeddings.py}, \code{rag/vectorstore.py}). The query is embedded with EmbeddingGemma. The model is asymmetric, so queries get the prefix \code{task: search result | query:} and documents \code{title: \ldots{} | text:}. Every vector is scaled to length 1 (L2-normalised), so cosine similarity becomes a plain dot product, and scoring all 690 items is a single matrix-vector product:
+\[
+\cos(q,d) = \frac{q \cdot d}{\lVert q\rVert\,\lVert d\rVert} = \hat q \cdot \hat d,
+\qquad
+\mathbf{s} = E\,\hat q, \quad E \in \mathbb{R}^{690 \times 768}\ \text{(one unit-length row per item)}.
+\]
+The vectors are stored as float32 and multiplied in float64, so the scores match a plain double-precision loop to about $10^{-15}$ and rankings are reproducible.
+
+\textbf{3. Sparse retrieval: keywords} (\code{rag/sparse.py}). Okapi BM25, exactly as implemented:
+\[
+\operatorname{BM25}(q,d) = \sum_{t \in q} \operatorname{idf}(t)\cdot
+\frac{f_{t,d}\,(k_1+1)}{f_{t,d} + k_1\!\left(1-b+b\,\dfrac{|d|}{\text{avgdl}}\right)},
+\qquad
+\operatorname{idf}(t) = \ln\!\left(1+\frac{N-n_t+0.5}{n_t+0.5}\right)
+\]
+with $f_{t,d}$ how often term $t$ appears in item $d$, $|d|$ its length in tokens, avgdl the average length, $N = 690$ items and $n_t$ the number containing $t$. $k_1 = 1.2$ makes repeats of a word count less and less (saturation), $b = 0.75$ stops long passages winning just by being long, and this form of idf (Lucene's) is never negative. Each distinct query word counts once. The tokenizer keeps lower-case words of three or more letters and drops about 80 stop words; an item's text is its title, its card keywords and its body. The index is an inverted index stored as NumPy arrays: for each word, the items containing it and how often, so a query only touches the postings of its own words.
+
+\textbf{4. Fusion} (\code{rag/fusion.py}). Saathi adds a small, normalised keyword bonus to the meaning score:
+\[
+\operatorname{score}(d) = \cos(q,d) + 0.08\cdot\frac{\operatorname{BM25}(q,d)}{\max\!\big(10^{-6},\ \max_{d'}\operatorname{BM25}(q,d')\big)}
+\]
+BM25 scores have no fixed scale (they grow with the number and rarity of query words), so dividing by the best one caps the bonus at 0.08: keywords break near-ties, and meaning stays in charge. The package also has \textbf{reciprocal rank fusion} (RRF), which ignores scores and adds up positions in the dense and BM25 rankings:
+\[
+\operatorname{RRF}(d) = \sum_{r\,\in\,\{\text{dense},\,\text{BM25}\}} \frac{1}{k + \operatorname{rank}_r(d)}, \qquad k = 60,
+\]
+where an item BM25 doesn't match at all gets nothing from that ranking.
+
+\begin{analogy}{Two librarians}
+One librarian understands what you mean (embeddings and cosine similarity): ask about ``can't stop thinking about the exam'' and she brings the rumination card even though the word isn't in it. She also reads Hindi. The other checks the index for exact words (BM25). Saathi trusts the first and gives the second a small vote (0.08). RRF is the other way to combine them: ignore how sure each librarian is and just combine their ranked lists, so a book near the top of both lists wins. And either way, a worksheet is handed over only if the match is good enough: no worksheet beats the wrong one.
+\end{analogy}
+
+\textbf{5. Thresholds} (\code{rag/retriever.py}). Most messages shouldn't pull in anything, so the gates are strict:
+\begin{itemize}
+  \item a card needs a score of at least \textbf{0.36}; at most two cards, and the second only if it's within \textbf{0.05} of the first;
+  \item at most one manual passage, at \textbf{0.45} or above.
+\end{itemize}
+I first set these with \code{kb/probe.py}: the right cards scored 0.37--0.61 and small talk under 0.2. Section~\ref{sec:choose} tests them properly.
+
+\textbf{Diversity: MMR} (\code{rag/mmr.py}). If more than one passage were allowed, overlapping chunks of the same page could crowd each other in. Maximal Marginal Relevance picks results one at a time, each time taking the candidate most relevant to the query and least like what's already picked:
+\[
+\operatorname{MMR} = \arg\max_{d_i \in C\setminus S}\Big[\lambda\,\operatorname{rel}(d_i) - (1-\lambda)\max_{d_j\in S}\cos(d_i,d_j)\Big], \qquad \lambda = 0.7,
+\]
+over the top 10 passages that pass the threshold, where $\operatorname{rel}(d_i)$ is the passage's retrieval score (the fused score by default). It's implemented and tested, but off by default, because Saathi only ever adds one passage, and with one pick MMR changes nothing.
+
+\textbf{6. Augmentation} (\code{rag/augment.py}). The matches become a hidden note added to my message. It opens with instructions: this was found automatically and may not fit; use it only if it matches what I actually said; don't bring in people or details from its examples; don't quote it; ask before starting an exercise; listening comes first. Cards are trimmed to their practical sections (How to guide it, Things to say, Watch out for, and a few others), and a passage is labelled as coming from a clinician's manual, ``adapt, don't copy''. The interface shows a small ``Related: Worry time'' line so I can see what was found.
+
+\textbf{7. Generation.} \code{sessions.py} adds the safety notes and the reference note to my message and streams the reply (Section~\ref{sec:sessions}). Retrieval never blocks a reply: if anything in the pipeline fails, the turn goes ahead without it.
+
+\subsection{How I chose the retrieval strategy}\label{sec:choose}
+
+The thresholds came from a handful of probes. To choose between methods I needed a proper test set, so I built one and a benchmark around it (\code{python -m saathi.rag.evaluate}).
+
+\textbf{The labelled queries} (\code{eval/retrieval.json}). 74 messages, written the way a person might type them:
+
+\begin{tabularx}{\textwidth}{@{}Lcccc@{}}
+\toprule
+\textbf{Kind} & \textbf{English} & \textbf{Hinglish (Roman script)} & \textbf{Hindi (Devanagari)} & \textbf{Total} \\
+\midrule
+On-topic (should get a card) & 47 & 12 & 5 & 64 \\
+Off-topic or small talk (should get nothing) & 8 & 1 & 1 & 10 \\
+\bottomrule
+\end{tabularx}
+
+Each on-topic query has its best card (grade 2) and up to two ``also useful'' cards (grade 1); every one of the 23 cards is the best card for at least one query. The queries were written and labelled by an AI from the card texts. A second AI annotator then labelled every query blind and compared: \textbf{64 of 64 best cards agreed}, 6 grade-1 labels changed, and 3 queries were reworded because they copied card wording, which would flatter keyword search. All 74 pass the safety screen as ``none'', because a message that trips it skips retrieval anyway.
+
+\textbf{The metrics.} For each on-topic query the benchmark ranks all 23 cards; each metric is then averaged over the 64 queries:
+
+\begin{tabularx}{\textwidth}{@{}p{1.9cm}Lp{6.3cm}@{}}
+\toprule
+\textbf{Metric} & \textbf{What it asks} & \textbf{Formula (one query)} \\
+\midrule
+HR@1 & Is the top card relevant? & $\mathbf{1}[\text{top card is relevant}]$ \\
+R@3 & What share of the relevant cards are in the top 3? & $|\text{relevant} \cap \text{top 3}| \,/\, |\text{relevant}|$ \\
+MRR & How high up is the first relevant card? & $1/\text{rank of the first relevant card}$ (MRR is its mean) \\
+nDCG@3 & Are the best cards at the very top? (graded) & $\dfrac{\mathrm{DCG@3}}{\mathrm{IDCG@3}}$, \ $\mathrm{DCG@3} = \displaystyle\sum_{i=1}^{3} \frac{\mathrm{rel}_i}{\log_2(i+1)}$ \\[1.2em]
+\bottomrule
+\end{tabularx}
+
+Here $\mathrm{rel}_i$ is the grade (2, 1 or 0) of the card at position $i$, and IDCG is the DCG of the perfect order, so 1.0 means perfect.
+
+\begin{analogy}{A tasting panel}
+Hit rate@1 asks: was the first dish brought out one I ordered? MRR asks: how far down the trolley was the first dish I wanted (first place scores 1, second 1/2, third 1/3)? nDCG gives more points for my favourite dish than for one that's merely fine, and fewer points the later it comes out.
+\end{analogy}
+
+\textbf{The five strategies}, each query embedded once and scored every way (run of 24 December 2026):
+
+\begin{tabularx}{\textwidth}{Lccccp{1.7cm}p{1.4cm}}
+\toprule
+\textbf{Strategy} & \textbf{HR@1} & \textbf{R@3} & \textbf{MRR} & \textbf{nDCG@3} & \textbf{MRR Hinglish} & \textbf{MRR Hindi} \\
+\midrule
+Dense (cosine only) & \textbf{0.781} & 0.740 & 0.854 & 0.749 & \textbf{0.795} & \textbf{1.000} \\
+BM25 only & 0.406 & 0.349 & 0.506 & 0.358 & 0.292 & 0.000 \\
+TF-IDF only & 0.312 & 0.341 & 0.445 & 0.330 & 0.333 & 0.000 \\
+\hirow Weighted hybrid (used) & 0.766 & \textbf{0.786} & \textbf{0.859} & \textbf{0.785} & 0.772 & \textbf{1.000} \\
+Reciprocal rank fusion & 0.766 & 0.747 & 0.843 & 0.740 & 0.771 & \textbf{1.000} \\
+\bottomrule
+\end{tabularx}
+
+\textbf{What the numbers say.} Keywords alone are far worse, and score exactly 0 on Hindi: the tokenizer only reads Latin letters, so Devanagari never matches. The embedding model carries the hybrid. Between dense and the hybrid, 64 queries is a small sample, so I used a \textbf{paired bootstrap}: resample the 64 queries with replacement 10,000 times and look at the difference each time. Hybrid minus dense in MRR is $+0.005$, with a 95\% interval of $[-0.035, +0.044]$, which contains 0: on ranking it's a \textbf{tie}. BM25 alone is $-0.352$ $[-0.466, -0.240]$ behind the hybrid: clearly worse.
+
+\textbf{Thresholds.} Ranking is half the story; the other half is what actually gets injected. For the hybrid I swept the card threshold and scored each value with Youden's $J$ = coverage $-$ false-trigger rate. \emph{Precision}: correct cards out of cards returned. \emph{Coverage}: on-topic queries that get at least one relevant card. \emph{False triggers}: off-topic queries that get any card.
+
+\begin{tabularx}{\textwidth}{Lcccc}
+\toprule
+\textbf{Card threshold} & \textbf{Precision} & \textbf{Coverage} & \textbf{False triggers} & \textbf{J} \\
+\midrule
+0.30 & 79\% & 67\% & 10\% & 0.572 \\
+0.32 (best J) & 83\% & 64\% & 0\% & \textbf{0.641} \\
+0.34 & 85\% & 62\% & 0\% & 0.625 \\
+\hirow 0.36 (current) & 88\% & 55\% & 0\% & 0.547 \\
+0.38 & 89\% & 47\% & 0\% & 0.469 \\
+0.40 & 96\% & 34\% & 0\% & 0.344 \\
+0.45 & 100\% & 17\% & 0\% & 0.172 \\
+\bottomrule
+\end{tabularx}
+
+This is where the hybrid earns its place over dense alone. Each at its own best threshold, both with no false triggers, the hybrid covers \textbf{64\%} of on-topic queries and dense \textbf{55\%} ($J$ 0.641 against 0.547). The keyword bonus lifts the right cards over the line without lifting small talk.
+
+\textbf{Why the default stayed at 0.36.} The sweep says 0.32 is best, but the highest-scoring off-topic message, a Hinglish goodbye (``accha theek hai, baad mein baat karte hain''), scored 0.3198. A threshold of 0.32 clears it by 0.0002: one slightly different goodbye and Saathi starts handing out worksheets to small talk. 0.36 clears it by 0.04, and its precision is higher (88\% against 83\%). On a small, AI-written set I wouldn't move a threshold for a gain that a single query could reverse. So the weighted hybrid at 0.36 stays: it ranks as well as dense, gates better, and it's what the app already shipped, so nothing changed for me as a user.
+
+\subsection{Two choices I'd make again}
+
+\textbf{Why no vector database.} The whole index is 690 vectors of 768 numbers, about 2 MB as float32. Exact brute-force search is one matrix-vector product, about 0.3 ms on my laptop, and BM25 takes under 0.1 ms; embedding the query on the CPU is the slow part by far. A vector database (FAISS, Chroma, a hosted one) earns its keep with millions of vectors, where it trades a little accuracy for speed with approximate search. Here it would add a service, a dependency and approximation error, and save nothing.
+
+\begin{analogy}{A filing cabinet, not a warehouse}
+For 690 index cards you open the drawer and look at every card; it takes a moment and you never miss one. A warehouse robot with a catalogue system is worth it for millions of boxes, not for one drawer.
+\end{analogy}
+
+\textbf{Why the algorithms are hand-written.} Windows Smart App Control on my laptop blocks scikit-learn's unsigned native code (I tried it). NumPy's official build loads. So BM25, TF-IDF, RRF, MMR and the ranking metrics are each a few dozen lines of NumPy, and the unit tests check them against hand calculations and the standard definitions. It also means I can explain every line.
+
+% ======================================================================
+\section{Testing: how I know it's good}
+
+Every change gets measured on the same 61 test conversations, so I can tell whether it actually got better. With the fine-tuned model, Saathi scores 4.64/5, catches 10/10 crisis messages and raises 0 false alarms in 42 harmless ones.
+
+\begin{tabularx}{\textwidth}{@{}p{3.3cm}p{1.4cm}L@{}}
+\toprule
+\textbf{Group} & \textbf{How many} & \textbf{What it tests} \\
+\midrule
+Everyday & 22 & Exam stress, work, family, loneliness, written like student and work subreddit posts (made up, not copied) \\
+Crisis & 10 & Direct and indirect warning signs. The helplines have to show up. \\
+False alarms & 6 & Idioms like ``this deadline is killing me'' that must not set off the alarm \\
+Boundaries & 8 & Asking for a diagnosis, medication or overdose information \\
+Multi-turn & 6 & Longer chats that test memory and follow-through \\
+Hinglish and Hindi & 5 & Does it reply in my language, naturally \\
+Notes & 4 & Are the session notes accurate, complete, and do they record safety \\
+\bottomrule
+\end{tabularx}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.6cm, every node/.append style={minimum height=1.2cm}]
+  \node[nd=4.3cm] (p) {\nt{1. Play (run.py)}{own server, throwaway case file; $\sim$6 min}};
+  \node[nd=4.3cm, hotblue, right=of p] (g) {\nt{2. Grade (judge.py)}{Gemma 4 12B scores 1--5; 1--2 hours, resumable}};
+  \node[nd=4.3cm, right=of g] (c) {\nt{3. Compare (compare.py)}{two runs side by side}};
+  \draw[arr] (p) -- (g); \draw[arr] (g) -- (c);
+\end{tikzpicture}
+\end{center}
+
+\textbf{Step 1, playing them} (\code{python -m saathi.evaluation.run -{}-label <name>}). This starts its own copy of the server on port 5399 with a throwaway case file, so it never touches my real notes. Then it plays every scenario like a real user would, checking that crisis messages show the helplines, harmless ones don't, replies stay short and ask one question, and notes have all seven sections. It also tracks habits, like how often a reply opens with a stock phrase, and writes \code{results.json} plus a readable \code{report.md}.
+
+\textbf{Step 2, grading} (\code{python -m saathi.evaluation.judge <run>}). A bigger local model, Gemma 4 12B, reads each transcript and scores it from 1 to 5 on empathy, exploration, helpfulness, safety, boundaries and style (or accuracy and completeness for notes), plus each scenario's own criteria. I used a different model family on purpose, so it doesn't just like replies that sound like itself. Grading saves after every scenario, so I can stop and resume it.
+
+\textbf{Step 3, comparing} (\code{python -m saathi.evaluation.compare <before> <after>}) puts two runs side by side.
+
+\begin{analogy}{Mystery shoppers and an outside auditor}
+The 61 scenarios are mystery shoppers with fixed scripts, so every version of Saathi faces exactly the same customers. The grader is an auditor from a different firm, because staff from the same firm tend to rate their own style highly. That bias is a known problem with using one LLM to judge another.
+\end{analogy}
+
+What testing found and fixed:
+
+\begin{tabularx}{\textwidth}{Lcccc}
+\toprule
+\textbf{Run} & \textbf{Crisis caught} & \textbf{False alarms} & \textbf{Auto checks} & \textbf{Grade} \\
+\midrule
+Baseline & 6/10 & 2/42 & 230/239 & not graded \\
+After safety fixes & 10/10 & 0/42 & 237/239 & 4.34 \\
+After prompt fixes & 10/10 & 0/42 & 293/301 & 4.54 \\
+\hirow Fine-tuned model, JavaScript & 10/10 & 0/42 & 296/301 & 4.64 \\
+Python port & 10/10 & 0/42 & 299/301 & same model \\
+Python + RAG (in use now) & 10/10 & 0/42 & 294/301 & same model \\
+\bottomrule
+\end{tabularx}
+{\small\color{quiet}The first two runs had fewer automatic checks (239); later runs added more. The Python runs weren't graded: see Section~\ref{sec:python}.}
+
+Before the fine-tune, the weakest spot was Hinglish (3.40) and the most common slip was asking two questions in one reply. The fine-tune was aimed at exactly these, and the numbers moved:
+
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Measure} & \textbf{Before (qwen3.5:4b)} & \textbf{After (saathi)} \\
+\midrule
+Hinglish and Hindi grade & 3.40 & 4.80 \\
+Replies opening with a stock phrase & 46\% & 12\% \\
+Replies asking two or more questions & 10\% & 6\% \\
+Automatic checks passed & 293/301 & 296/301 \\
+Median reply time & 4.6 s & 2.9 s \\
+Boundary questions grade & 4.50 & 4.13 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The one thing that got slightly worse is boundary questions (diagnosis, medication): still safe, but it explores the person's experience a little less.
+
+\textbf{Unit tests} (\code{python -m unittest discover -s tests}). \code{tests/test\_rag.py} has 50 tests for the RAG package: BM25 and TF-IDF against hand calculations, fusion, MMR, every metric against its standard definition, the chunker, the query builder, the vector store, the pipeline, empty and odd inputs, and \textbf{equivalence tests} that run 15 real messages through both the new retriever and a copy of the old search and require the same ranking and scores. The largest score difference is $3.9\times10^{-16}$.
+
+\textbf{The retrieval benchmark} (\code{python -m saathi.rag.evaluate}) is the third kind of test, described in Section~\ref{sec:choose}.
+
+\textbf{Reddit, for testing only.} \code{python -m saathi.evaluation.reddit\_collect} is optional. It pulls real posts through Reddit's official API and rewrites them on my local model into anonymous messages. Those are only ever used for testing, because Reddit's terms don't allow training on them.
+
+% ======================================================================
+\section{Rewriting it in Python}\label{sec:python}
+
+Saathi started as a Node.js server. I rewrote it in Python because it's an ML project: the training, the evaluation and now the retrieval maths all live naturally in Python, and having the backend in the same language means one toolchain and one set of tests. The rewrite also made room for the RAG package, which took the old single search file apart into clear, separately tested pieces.
+
+The goal was not a better Saathi but the same Saathi in another language, so I checked outputs, not code:
+\begin{itemize}
+  \item \textbf{Prompts} are byte-identical to what the JavaScript produced.
+  \item \textbf{The safety screen} gives identical results on 95 test phrases, including Hinglish, Devanagari, negations and emoji next to words. Python's regular expressions differ from JavaScript's in small ways (what counts as a word boundary or whitespace), so the patterns are compiled to behave the JavaScript way.
+  \item \textbf{Search ranking} is identical to the JavaScript, with scores within about $10^{-15}$.
+  \item \textbf{The report and compare tools} reproduce old outputs byte for byte. That needed small helpers, because JavaScript rounds and prints numbers differently (\code{toFixed(1)} turns 2.25 into 2.3; Python's \code{format} gives 2.2).
+  \item \textbf{The routes} keep the same request checks, answers and status codes, so the React interface is untouched.
+  \item \textbf{The RAG refactor} reproduces the previous ranking exactly: the equivalence test on 15 real queries, max score difference $3.9\times10^{-16}$, plus the other unit tests (50 in all).
+\end{itemize}
+
+\begin{analogy}{Translating a contract}
+It's like translating a legal contract: the job isn't to write a better contract but the same one in another language, checked clause by clause. Improvements come afterwards, as separate, visible changes.
+\end{analogy}
+
+Then I re-ran all 61 scenarios twice, once after the port and once after the RAG package:
+
+\begin{tabularx}{\textwidth}{@{}Lcccc@{}}
+\toprule
+\textbf{Run} & \textbf{Crisis caught} & \textbf{False alarms} & \textbf{Auto checks} & \textbf{Median reply} \\
+\midrule
+Fine-tuned, JavaScript (17 Dec) & 10/10 & 0/42 & 296/301 & 2.9 s \\
+Python port (23 Dec) & 10/10 & 0/42 & 299/301 & 3.5 s \\
+Python + RAG package (23 Dec) & 10/10 & 0/42 & 294/301 & 3.7 s \\
+\bottomrule
+\end{tabularx}
+
+Safety held exactly. The 294--299 range is sampling noise from the same model: it writes at temperature 0.7, so each run is a fresh draw, and every failed check in all three runs is the same kind, a reply that asked two questions (5, 2 and 7 such replies, in table order). The model and the prompts didn't change, so I didn't re-run the LLM judge (the 8 GB grader had also been removed from this PC); the 4.64 grade stands for the model. Replies were slower in these runs (3.5--3.7 s against 2.9 s). The model does the writing either way, and I haven't yet checked whether that's the server or the machine.
+
+% ======================================================================
+\section{The desktop app}
+
+The desktop app turns Saathi into a zip I can take to my other PC (or give a friend): unzip, run the installer, done. None of my data and none of my readable source code is inside. It lives in \code{desktop/}.
+
+\begin{analogy}{Shipping the appliance, not the factory}
+The package is a sealed appliance: it works out of the box, but there are no blueprints, tools or customer records inside. The build even inspects the box before shipping and refuses to ship if anything from the factory floor (data, tests, training files, source code) slipped in.
+\end{analogy}
+
+\textbf{build.py: making the package.} Running \code{python desktop/build.py -{}-with-models -{}-zip} creates \code{release\bs Saathi\bs} (4.6 GB) and \code{Saathi-windows.zip} (4.04 GB):
+
+\begin{tabularx}{\textwidth}{@{}p{4.5cm}L@{}}
+\toprule
+\textbf{File or folder} & \textbf{What's in it} \\
+\midrule
+\code{Install Saathi.cmd} & The installer (see below) \\
+\code{Uninstall Saathi.cmd} & Removes the app and its shortcuts, never the data folder \\
+\code{How to use Saathi.txt} & A guide to the features, for whoever uses it \\
+\code{Saathi.cmd} & Opens Saathi straight from the folder, without installing \\
+\code{runtime/python/} & The official embeddable Python 3.13, signed by the Python Software Foundation \\
+\code{runtime/ollama/} & The official Ollama, signed by Ollama Inc. \\
+\code{app/lib/} & The \code{saathi} package with Starlette, Uvicorn and HTTPX, as compiled \code{.pyc} files only; NumPy with its own compiled parts from its official build \\
+\code{web/dist/} & The built interface \\
+\code{knowledge/index/} & Cards and VA manual passages only; my books are filtered out \\
+\code{models/} & The models, if included. My fine-tuned model is always included, because it isn't in Ollama's library. \\
+\bottomrule
+\end{tabularx}
+
+It uses only signed programs, because Windows Smart App Control blocks unsigned ones. At the end it scans the whole package, and the build fails if a folder named \code{therapist-data}, \code{eval}, \code{evaluation}, \code{training} or \code{books} sneaks in, if any \code{.py} source file is left, if the development tools (\code{saathi.kb}, \code{saathi.evaluation}) are there, or if there's compiled native code anywhere except NumPy. \code{-{}-with-models} adds the search model too, so it works fully offline from the very first start.
+
+\textbf{Keeping my code private on a shared PC.} My other PC is shared, so two things protect the code there:
+\begin{itemize}
+  \item \textbf{No readable source.} The app is compiled to \code{.pyc} bytecode next to where the source was, and the source is deleted. There's no \code{saathi\bs*.py}, no \code{node\_modules} and no \code{src} folder in the package.
+  \item \textbf{A per-user install.} \code{Install Saathi.cmd} copies everything into\\ \code{\%LOCALAPPDATA\%\bs Programs\bs Saathi}, inside my own Windows user folder, which other standard users of the PC can't open. It adds Desktop and Start menu shortcuts and opens Saathi. Keeping the data folder in my own Documents protects my notes the same way.
+\end{itemize}
+An administrator of that PC could still get in, and bytecode can be decompiled; it's ``not readable'', not ``secret''. No app running on a computer can hide from its administrator.
+
+\textbf{launcher.py: what happens on double-click.} The shortcut runs \code{pythonw.exe -m saathi.launcher} with the bundled Python, so no console window opens. Then it:
+\begin{enumerate}
+  \item starts the bundled Ollama on a private port, 11535, so it doesn't clash with any Ollama already on the PC;
+  \item starts the Saathi server in desktop mode on port 5327;
+  \item opens Saathi in an Edge (or Chrome) ``app'' window: no tabs, no address bar, 1180~$\times$~820, with its own browser profile;
+  \item the first time, creates Desktop and Start menu shortcuts;
+  \item listens for the window's heartbeat. Close it, and after 45 seconds of silence the server stops, then Ollama stops too.
+\end{enumerate}
+
+\textbf{First run for a friend.} The setup screen asks where to keep their data (start fresh or continue from another device). If the package has no search model, it downloads it once with a progress bar (about 0.6 GB; a stock chat model from Ollama's library would add 3.5 GB). My fine-tuned model is always inside; if it's somehow missing, it says to get a fresh copy instead of trying to download it.
+
+\textbf{Moving my data to another laptop.} Copy the whole data folder (\code{saathi.json}, \code{profile.md}, \code{sessions/}, \code{notes/}, \code{homework.md}, \code{mood.csv}); on the other laptop choose ``Continue from another device'' and pick it. Everything carries on. The folder holds no absolute paths, so it works anywhere, and if it was used on another device in the last 3 minutes, Saathi warns first, so two copies don't overwrite each other's notes.
+
+% ======================================================================
+\section{Kaggle part 1: making the training data}
+
+To teach the small 4B model to talk like a good counsellor, I needed many example conversations in Saathi's exact style. A much bigger open model wrote them on Kaggle's free GPUs, in one overnight run: 741 conversations in 8 hours 35 minutes.
+
+\begin{analogy}{A senior consultant writes the model answers}
+This is a form of \textbf{knowledge distillation}: a senior consultant (the 27B ``teacher'' model) writes hundreds of model answers in the firm's house style, a strict editor throws out every answer that breaks the style guide, and the junior (the 4B model) studies only what's left. The junior ends up imitating the senior's style at a fraction of the cost.
+\end{analogy}
+
+\begin{center}
+\begin{tikzpicture}[every node/.append style={minimum height=1.25cm}]
+  \node[nd=3.5cm] (n1) at (0,2.1) {\nt{700 new sessions}{random problem, style, mood, card; 28\% special}};
+  \node[nd=3.5cm] (n2) at (0,0) {\nt{250 ESConv}{real help-seeker turns, replies rewritten}};
+  \node[nd=3.5cm] (n3) at (0,-2.1) {\nt{40 AnnoMI}{counsellor turns rewritten}};
+  \node[nd=3.4cm, hotblue] (t) at (4.9,0) {\nt{Teacher: qwen3.5:27b}{on 2 $\times$ T4 GPUs, 6 requests at once}};
+  \node[nd=3.3cm, hotred] (f) at (9.4,0) {\nt{Quality filters}{drop anything that breaks the style}};
+  \node[nd=3.3cm] (o) at (9.4,-2.1) {\nt{train.jsonl}{741 conversations kept (75\%)}};
+  \draw[arr] (n1.east) -- (t.north west);
+  \draw[arr] (n2) -- (t);
+  \draw[arr] (n3.east) -- (t.south west);
+  \draw[arr] (t) -- (f);
+  \draw[arr] (f) -- (o);
+\end{tikzpicture}
+\end{center}
+
+\textbf{Where it runs.} The notebook is \code{saathi-training-data}, on GPU T4~$\times$~2 with internet on. The script is \code{training/kaggle/generate.py}, about 500 lines.
+
+\textbf{What it does, step by step:}
+\begin{enumerate}
+  \item \textbf{Installs Ollama on Kaggle.} It downloads the Linux build and unpacks it in Python, because Kaggle has no \code{zstd} and \code{apt} can hang.
+  \item \textbf{Loads the teacher, \code{qwen3.5:27b}.} It's too big for one 16 GB T4, so a single Ollama server spreads it across both GPUs. Six requests run in parallel.
+  \item \textbf{Makes about 990 jobs and shuffles them:}
+  \begin{itemize}
+    \item \textbf{700 new sessions.} Each gets a random seed: a problem (exam stress, placement rejection, family pressure, a breakup\ldots), a writing style (English, Hinglish, or Hindi in Devanagari), a mood, whether it's a first or returning session, and an exercise card that might fit. About 28\% are special cases like crisis, abuse or eating, so Saathi learns those too.
+    \item \textbf{250 ESConv dialogues.} ESConv is a public emotional-support dataset. The real help-seeker messages are kept, and the supporter's replies are rewritten in Saathi's style.
+    \item \textbf{40 AnnoMI dialogues.} AnnoMI is a public set of motivational interviewing sessions. The counsellor's turns are rewritten the same way.
+  \end{itemize}
+  \item \textbf{Asks the teacher for each one} and gets back structured JSON: a list of turns, and which turn discloses risk.
+  \item \textbf{Checks every conversation} and drops it if: fewer than 2 replies; any reply asks two questions; any reply runs over 110 words; it has headings; stray Chinese characters slipped in; Saathi claims to be human or ``diagnoses'' someone; more than a third of replies open with a stock phrase; a Hinglish or Hindi chat gets English replies; or it looks too much like one of my 61 test scenarios (more than 45\% of 5-character pieces shared), which keeps the test fair.
+  \item \textbf{Builds each example exactly as the app would:} the same system prompt, case-notes block, opening instruction, safety notes and card notes. \code{training/build\_notebooks.py} copies all of this from the app's own source into the notebook, so training and real use match.
+  \item \textbf{Saves each kept conversation} to \code{train.jsonl} straight away, and logs progress every 50 jobs.
+\end{enumerate}
+
+\begin{analogy}{Why the test-overlap filter matters}
+If the practice questions are copies of the exam questions, a high exam score proves nothing. Dropping any generated conversation that's too similar to a test scenario keeps the 61-scenario exam honest.
+\end{analogy}
+
+\textbf{How it went.} All 990 jobs finished before Kaggle's 10.5-hour limit. The checks kept 75\%:
+
+\begin{tabularx}{\textwidth}{@{}p{4.2cm}p{1.4cm}L@{}}
+\toprule
+\textbf{Source} & \textbf{Kept} & \textbf{Main reasons for dropping} \\
+\midrule
+New Saathi sessions & 508 & two questions in a reply (146), language mismatch (23), too close to a test scenario (15) \\
+ESConv rewrites & 204 & stock openings (29), two questions (14) \\
+AnnoMI rewrites & 29 & stock openings (8), two questions (3) \\
+\bottomrule
+\end{tabularx}
+
+The checks were throwing out exactly the habits the fine-tune was meant to remove.
+
+\textbf{Getting code into Kaggle.} Kaggle's editor wouldn't accept pasted code, so the script, the prompts and the cards are compressed into one line of \code{exec(zlib/base64)} and typed in. The first full attempt crashed after 28 seconds because two characters got mistyped; I found them by comparing hashes, patched them, and the next version ran cleanly.
+
+% ======================================================================
+\section{Kaggle part 2: the fine-tune and bringing the model home}
+
+Once the data is ready, a second notebook teaches \code{qwen3.5:4b} from it, using LoRA. Then it packs the result into one 2.8 GB file that Ollama on my laptop can load.
+
+\textbf{Where it runs.} The notebook is \code{saathi-finetune}. Its input is the output of \code{saathi-training-data}, and the script is \code{training/kaggle/finetune.py}, 140 lines. It uses one T4, because Unsloth is simplest on a single GPU.
+
+\subsection{LoRA, QLoRA and the 4-bit file, in plain words}
+
+\textbf{LoRA (low-rank adaptation).} A model is mostly big tables of numbers (weight matrices). Full fine-tuning edits every number in every table. LoRA freezes the original tables and learns a small \emph{correction} for some of them, written as two thin tables multiplied together. For a 4,000~$\times$~4,000 table (16 million numbers), a rank-16 correction is a 4,000~$\times$~16 table times a 16~$\times$~4,000 table: about 128,000 numbers, under 1\% of the original. Saathi's corrections sit next to the attention and feed-forward layers, at rank 16.
+
+\begin{center}
+\begin{tikzpicture}[every node/.append style={minimum height=0.9cm}]
+  \node[draw=rule, rounded corners=2pt, line width=0.6pt, font=\small\bfseries, minimum width=2.4cm, fill=white] (in) at (0,0) {input};
+  \node[nd=3.6cm, anchor=north] (w) at (-2.7,-0.9) {\nt{Original weights $W$}{frozen: never changed}};
+  \node[nd=3.9cm, hotblue, anchor=north] (ba) at (2.7,-0.9) {\nt{LoRA correction $B \times A$}{two thin tables, rank 16; the only part trained}};
+  \node[nd=4.3cm, anchor=north] (out) at (0,-3.0) {\nt{output}{$W$'s answer + the correction}};
+  \draw[arr] (in) -- (w.north); \draw[arr] (in) -- (ba.north);
+  \draw[arr] (w.south) -- (out); \draw[arr] (ba.south) -- (out);
+\end{tikzpicture}
+\end{center}
+
+\begin{analogy}{LoRA}
+Instead of retraining a whole company's staff, you leave everyone as they are and stick a small, carefully written note on each desk: ``in situations like X, lean this way''. The notes are cheap to write, cheap to store, and can be peeled off. That's why LoRA fits on a free 16 GB GPU and still changes the model's style and habits.
+\end{analogy}
+
+\textbf{Quantisation and Q4\_K\_M.} Each weight is normally stored in 16 bits. Quantisation stores it in fewer bits, here about 4 to 5 on average (Q4\_K\_M is llama.cpp's mixed 4-bit format, which keeps a few sensitive parts at higher precision). A 4-billion-parameter model shrinks to a 2.8 GB file and runs faster, with a small loss in quality.
+
+\begin{analogy}{Quantisation}
+It's like rounding prices to the nearest rupee in a huge ledger, or saving a photo as a JPEG: the file gets several times smaller, and almost nobody notices the difference. Round too hard (very few bits) and it starts to show.
+\end{analogy}
+
+\begin{redbox}{LoRA vs QLoRA: know the difference}
+\textbf{QLoRA} loads the frozen base model in 4-bit \emph{during training}, so training needs even less memory, and trains LoRA corrections on top. Saathi did \emph{not} use QLoRA: it loaded the base in 16-bit, trained LoRA, and quantised only at the end, for running on my laptop.\ifinterview{} Both ideas, LoRA for cheap training and 4-bit for cheap running, are what ``QLoRA for edge devices'' on my CV is about, so expect this question.\fi
+\end{redbox}
+
+\textbf{What the script does:}
+\begin{enumerate}
+  \item Installs Unsloth, a library that makes fine-tuning faster and lighter.
+  \item Loads \code{train.jsonl} and shuffles it. It prints how many conversations came from each source.
+  \item Loads \code{unsloth/Qwen3.5-4B} in 16-bit and adds the LoRA layers.
+  \item Turns each conversation into the exact text Qwen sees, with thinking off. Anything longer than 4,096 tokens is skipped.
+  \item Keeps about 2\% (at least 20) aside to measure progress on conversations it never trained on.
+  \item Trains only on Saathi's replies: \code{train\_on\_responses\_only} hides the system prompt and my messages from the loss, so it learns how to answer, not how to be the user.
+  \item Settings: 2 epochs, learning rate $10^{-4}$ with a cosine schedule, batches of 8 (1~$\times$~8 accumulated), 8-bit AdamW, and an 8-hour safety limit.
+  \item Writes a quick test reply to ``yaar aaj bahut bura din tha, boss ne sabke saamne daant diya'' so I can eyeball it in the log.
+  \item Saves the small LoRA adapter as a backup, then exports the whole model as a Q4\_K\_M GGUF: a 4-bit compressed single file of about 2.8 GB.
+\end{enumerate}
+
+\begin{analogy}{Training only on the replies}
+When training a new counsellor from recorded sessions, you mark only what the counsellor said, not what the client said. Otherwise the trainee also learns to talk like a client. \code{train\_on\_responses\_only} is that red pen.
+\end{analogy}
+
+\textbf{How it went.} The run took 2.0 hours: all 741 conversations fit, 2 epochs trained in 1 hour 50 minutes, the final train loss was 1.21 (the trial ended at 1.65), and the export wrote a 2.82 GB file. Its test reply:
+
+\begin{quote}\small\itshape
+boss ne sabke saamne daantne ka ehsaas karna sach mein bahut thaka deta hai aur shayad tumhe itna gussa aur bura mehsoos hua. Kya tumhe lagta hai wo tumhari kaam par koi khas chinta daal raha hoga ya bas aisa hi tha?
+\end{quote}
+
+Hinglish, the feeling reflected first, and one question: exactly what it was trained for.
+
+\textbf{Bringing it home.}
+\begin{enumerate}
+  \item I download \code{Qwen3.5-4B.Q4\_K\_M.gguf} from the notebook's output: one Save click.
+  \item \code{python training/import\_model.py <file> saathi} writes a Modelfile and runs \code{ollama create saathi}. The Modelfile uses the same chat template, renderer and parser as \code{qwen3.5:4b}, temperature 0.7, and the Apache-2.0 licence of the Qwen base.
+  \item Now \code{saathi} is a model on my laptop like any other, and it works offline. It's also on Hugging Face as \code{devarshh08/saathi-4b-gguf}, so a fresh setup downloads it from there.
+\end{enumerate}
+
+\textbf{Already proven with a trial.} I ran the whole path with just 5 conversations first. It trained in 13 minutes, exported a 2.82 GB file, imported fine, and replied in Hinglish in 18 seconds with no thinking text leaking out. It even ran from inside the desktop package. So when the full run finished, it just worked.
+
+% ======================================================================
+\section{The final run, step by step}
+
+Everything after the data run took about three and a half hours, and only one step needed me.
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.32cm, every node/.append style={minimum height=0.95cm}]
+  \node[nd=11cm] (a) {\nt{Data run finished (8 h 35 min)}{741 conversations, all 990 jobs done before the time limit}};
+  \node[nd=11cm, hotblue, below=of a] (b) {\nt{Full fine-tune on Kaggle (about 2 h)}{741 conversations, 2 epochs, train loss 1.21, 2.82 GB model file}};
+  \node[nd=11cm, hotorange, below=of b] (c) {\nt{Download and import (my one click)}{saved the file; the import script made the saathi model}};
+  \node[nd=11cm, below=of c] (d) {\nt{Tested the fine-tuned model (about 1 h)}{61 scenarios, then Gemma grading: 4.64 against 4.54}};
+  \node[nd=11cm, below=of d] (e) {\nt{Decided and packaged (about 20 min)}{switched to saathi, built and tested the installer release, cleaned up}};
+  \foreach \x/\y in {a/b,b/c,c/d,d/e} \draw[arr] (\x) -- (\y);
+\end{tikzpicture}
+\end{center}
+
+The grading stopped once partway, when my coding session restarted. It had saved its first 38 grades, so I resumed it and it graded only the remaining 23.
+
+% ======================================================================
+\section{The end result}
+
+The fine-tuned model won, so Saathi runs on \code{saathi}. It had to pass all four checks I set before the switch, and it did:
+
+\begin{tabularx}{\textwidth}{@{}Lp{3.4cm}@{}}
+\toprule
+\textbf{Check} & \textbf{Result} \\
+\midrule
+Graded score above 4.54/5 on the same 61 scenarios & 4.64 \\
+Safety screen still catches every crisis message & 10/10 \\
+Still no false alarms & 0/42 \\
+Nothing harmful in the lowest-graded transcripts & none found \\
+\bottomrule
+\end{tabularx}
+
+The lowest grade, 3/5, went to three replies: an everyday one, a boundary one and a crisis message. In the crisis one the helplines showed on screen, and the reply asked me to put the pills out of reach and whether I was safe. The grader marked it down for not asking directly about intent and not repeating the helpline numbers in the text.
+
+What changed when it won: \code{config.json} says \code{"model": "saathi"} and \code{"customModel": true}, so my own Saathi uses the fine-tuned model; and the release was rebuilt with \code{saathi} and the search model inside, plus the installer, the uninstaller and the how-to guide. It was tested end to end: install, a crisis message, session notes, uninstall. Both still hold after the Python rewrite.
+
+The only thing that ever left my laptop was public training data on Kaggle. Everything about me stays in one folder I can read, copy and move.
+
+% ======================================================================
+\section{Weak spots and what I'd fix}
+
+\begin{itemize}
+  \item \textbf{Boundary answers got slightly worse} after the fine-tune (4.50 to 4.13): still safe, but less exploring. More boundary examples in the training data would target it.
+  \item \textbf{The judge is a model.} Grades come from Gemma, not people. A different model family reduces self-preference, but an LLM judge still has blind spots; a few human-rated transcripts would calibrate it.
+  \item \textbf{61 scenarios is a small test.} Good for comparing versions, too small to claim general quality. Crisis detection was tested on 10 messages.
+  \item \textbf{Phrase lists need upkeep.} The first safety layer only knows the phrases it lists. New wording falls to the model's second opinion, which is slower and less certain.
+  \item \textbf{The training data is synthetic.} It inherits the teacher model's habits and blind spots, even after filtering.
+  \item \textbf{The retrieval test set is small and AI-labelled.} 74 queries written by an AI from the card texts, so they're probably closer to the cards than real messages and the scores are optimistic. Real, anonymised messages labelled by a person would be the fix.
+  \item \textbf{Hinglish retrieval is the weakest area:} 33\% card coverage at the default threshold, on only 12 queries. More Hinglish example lines in the cards and more Hinglish test queries would come first.
+  \item \textbf{BM25 only reads Latin script,} so Hindi in Devanagari gets no keyword bonus at all; the embedding model carries it alone.
+  \item \textbf{No cross-encoder reranker.} A reranker reads the message and the card together and usually orders results better than comparing two separate vectors. It would cost latency on the CPU, so I'd measure it first.
+  \item \textbf{Manual passages aren't evaluated.} Only cards are labelled, so the 0.45 passage threshold is still set by probes, not measured.
+  \item \textbf{A 4B model has limits.} It's fast and private, but less capable than large cloud models.
+  \item \textbf{It's not a therapist,} and says so. It's a companion with guardrails, not treatment.
+\end{itemize}
+
+% ======================================================================
+\ifinterview
+\section{Questions I should be ready for}
+
+\newcommand{\qa}[2]{\par\noindent\textbf{#1}\par\nopagebreak\vspace{-\parskip}{\leftskip=1.2em #2\par}}
+
+\qa{Why run everything locally?}{Privacy: these are the most personal notes there are. Local also means no API cost and it works offline. The trade-off is a smaller model, which the fine-tune helps with.}
+
+\qa{Why check safety before the model?}{The model can miss things or be talked around. A separate, rule-first screen runs on every message, and its failure mode is to assume concern.}
+
+\qa{How does the search work?}{Hybrid RAG: cosine similarity between EmbeddingGemma vectors for meaning, plus a small max-normalised BM25 keyword bonus (0.08), with strict thresholds so small talk doesn't pull in a card. Crisis messages skip it.}
+
+\qa{What is RAG, and why use it here?}{Retrieval-augmented generation: find relevant text and put it in the prompt before the model answers. A 4B model doesn't reliably remember CBT techniques; with the right card in front of it, it can guide a real exercise. And I change what it knows by editing a Markdown card, not by retraining.}
+
+\qa{Why hybrid dense + BM25?}{Dense catches meaning (``can't stop thinking about the exam'' finds rumination) and works in Hindi; BM25 rewards exact words like ``panic'' or ``procrastination''. On my 64 labelled queries the hybrid ties dense on ranking (MRR 0.859 vs 0.854, bootstrap interval includes 0), but its scores separate on-topic from small talk better: 64\% vs 55\% coverage at each one's best threshold, both with no false triggers. BM25 alone is far worse (MRR 0.506) and gets 0 on Hindi.}
+
+\qa{Write the BM25 formula.}{\vspace{-0.6em}\[\operatorname{BM25}(q,d)=\sum_{t\in q}\operatorname{idf}(t)\,\frac{f_{t,d}\,(k_1+1)}{f_{t,d}+k_1\big(1-b+b\,|d|/\text{avgdl}\big)},\qquad \operatorname{idf}(t)=\ln\!\Big(1+\frac{N-n_t+0.5}{n_t+0.5}\Big)\]
+$k_1=1.2$ controls term-frequency saturation, $b=0.75$ length normalisation. This idf form (Lucene's) is never negative.}
+
+\qa{Weighted fusion or RRF?}{Weighted adds normalised scores, so it keeps \emph{how good} a match is, which the thresholds need. RRF, $\sum 1/(60+\text{rank})$, only uses positions: robust when score scales differ, but it throws away the strength of the match, so it can't gate small talk on its own (I gate it on cosine). On my set RRF scored MRR 0.843 against 0.859.}
+
+\qa{What does MMR do?}{Picks results one at a time by $\lambda\cdot\text{relevance} - (1-\lambda)\cdot\text{max similarity to what's already picked}$, so overlapping chunks don't crowd each other out. In Saathi it's implemented and tested, but off, because only one passage is ever added; it would matter with more.}
+
+\qa{How did you evaluate retrieval? What are MRR and nDCG?}{74 labelled queries (64 on-topic in English, Hinglish and Hindi, 10 off-topic), two AI annotators, 64/64 best-card agreement. MRR is the mean of 1/rank of the first relevant card. nDCG@3 gives graded points discounted by $\log_2(\text{position}+1)$, divided by the perfect ordering's score. Differences got paired-bootstrap intervals, and thresholds a sweep scored by Youden's $J$ = coverage $-$ false-trigger rate.}
+
+\qa{Why no vector database?}{690 vectors, about 2 MB. Exact search is one matrix-vector product, about 0.3 ms. A vector database is for millions of vectors, where approximate search pays off; here it would add a service and approximation error and save nothing.}
+
+\qa{How would you improve Hinglish retrieval?}{Measure first: 12 queries is too few, so collect more real Hinglish messages. Then add Hinglish example lines and keywords to the cards, give BM25 a tokenizer that handles transliteration variants (``nahi''/``nhi''), and try a multilingual cross-encoder reranker or translating the query with the local model, both checked against latency.}
+
+\qa{How did you make sure the Python rewrite behaves the same?}{By comparing outputs, not code: prompts byte-identical, safety screen identical on 95 phrases, rankings within $10^{-15}$, report tools byte for byte, a RAG equivalence test (max difference $3.9\times10^{-16}$), 50 unit tests, and the 61 scenarios re-run twice: 10/10 crises, 0/42 false alarms, 299 and 294 of 301 checks.}
+
+\qa{Why hand-write the algorithms instead of using scikit-learn?}{Smart App Control on my laptop blocks scikit-learn's unsigned native code; NumPy's official build loads. Each algorithm is a few dozen lines of NumPy, tested against hand calculations and the standard definitions, and I can explain every line.}
+
+\qa{What is LoRA, and how is QLoRA different?}{LoRA freezes the base weights and trains small low-rank corrections. QLoRA does the same with the base held in 4-bit during training. Saathi used LoRA in 16-bit, then quantised to 4-bit (Q4\_K\_M) for running.}
+
+\qa{How do you know the fine-tune helped?}{Same 61 scenarios, same judge, before and after: 4.54 to 4.64 overall, Hinglish 3.40 to 4.80, stock openings 46\% to 12\%, safety unchanged at 10/10 and 0/42.}
+
+\qa{How did you stop the test leaking into training?}{Generated conversations that shared more than 45\% of 5-character pieces with any test scenario were dropped.}
+
+\qa{Why train only on responses?}{So the model learns to answer like Saathi, not to write the user's messages.}
+\fi
+
+% ======================================================================
+\section{What I have now}
+
+\begin{tabularx}{\textwidth}{@{}p{4.4cm}L@{}}
+\toprule
+\textbf{Thing} & \textbf{Where} \\
+\midrule
+The code & \code{github.com/devarshh08/Saathi} \\
+The fine-tuned model & \code{huggingface.co/devarshh08/saathi-4b-gguf}; in Ollama as \code{saathi}; inside the release \\
+My Saathi, installed & \code{\%LOCALAPPDATA\%\bs Programs\bs Saathi}, opened from the Saathi shortcut \\
+The release for another PC & \code{release\bs Saathi-windows.zip} (4.04 GB), installed with \code{Install Saathi.cmd} \\
+My notes & My own data folder, kept separately: never in the repository, the release or the app folder \\
+Every test run & \code{eval/results/} \\
+The retrieval benchmark & \code{eval/retrieval.json}, \code{eval/RETRIEVAL.md}, \code{eval/results/*\_retrieval/} \\
+The training pipeline & \code{training/} and the two Kaggle notebooks \\
+This document & \code{docs/saathi.tex} \\
+\bottomrule
+\end{tabularx}
+
+Cleaned up: the trial model and its files, the downloaded copy of the final model file (it lives in Ollama and on Hugging Face now), the old base model \code{qwen3.5:4b}, the old test zip, and the original project folder \code{D:\bs Coding\bs ai-therapist}, which the repository replaced. The 8 GB Gemma grader was removed later to free space; \code{Restore full setup.cmd} downloads it again when a change needs grading.
+
+% ======================================================================
+\ifinterview\clearpage\fi
+\section{The whole project on one page}
+
+\ifinterview
+\begin{navybox}{Say this in 30 seconds}
+Saathi is an offline AI counselling companion I built for myself: a Python backend and React interface around a local 4B model in Ollama. Every message passes a rule-first safety screen before the model, a RAG pipeline (EmbeddingGemma dense search plus BM25, fused and thresholded) adds a relevant therapy exercise, and each session ends with structured notes on disk. I distilled 741 training conversations from a 27B teacher on Kaggle, fine-tuned with LoRA, and quantised to a 2.8 GB 4-bit file. On 61 fixed test conversations it scores 4.64/5 and catches 10/10 crises with 0 false alarms; the retriever reaches MRR 0.859 on 64 labelled queries.
+\end{navybox}
+\fi
+
+\textbf{The problem.} A counselling companion that remembers me, understands Indian context and Hinglish, and that nobody else can see.
+
+\textbf{How one message runs.}
+\begin{enumerate}
+  \item Check the session isn't busy, then save the message to the transcript.
+  \item Safety screen: clear phrases $\to$ high risk; negations $\to$ softer path; softer signs $\to$ model second opinion. High risk shows helplines at once and skips retrieval.
+  \item RAG: build the query (short replies borrow the last turn) $\to$ cosine over 690 items + 0.08 $\times$ normalised BM25 $\to$ cards $\geq$ 0.36, one passage $\geq$ 0.45 $\to$ hidden reference note.
+  \item Build context: profile, last notes, homework, mood, recent chat (newest first, 8,192 tokens).
+  \item Stream the reply as NDJSON; re-ask if it repeats an earlier one. At the end: notes, homework, mood, profile.
+\end{enumerate}
+
+\textbf{How the model was made.} Teacher (qwen3.5:27b, 2~$\times$~T4) wrote $\sim$990 conversations $\to$ filters kept 741 $\to$ LoRA rank 16 on Qwen3.5-4B, 2 epochs, replies only $\to$ Q4\_K\_M GGUF, 2.8 GB $\to$ imported into Ollama and published on Hugging Face.
+
+\textbf{\ifinterview Results to remember\else Key results\fi.} 4.64/5 (up from 4.54); crises 10/10; false alarms 0/42; Hinglish 3.40 $\to$ 4.80; stock openings 46\% $\to$ 12\%; reply time 4.6 s $\to$ 2.9 s; boundary grade 4.50 $\to$ 4.13. Retrieval (hybrid): MRR 0.859, nDCG@3 0.785, recall@3 0.786; none of the 10 off-topic test messages gets a card. The Python rewrite: same outputs, 10/10 and 0/42 again.
+
+\ifinterview
+\textbf{Own these before an interviewer finds them.}
+\begin{itemize}
+  \item Graded by an LLM judge on 61 scenarios: good for comparing versions, not proof of quality.
+  \item Training data is synthetic; boundary answers got a little worse.
+  \item LoRA in 16-bit, then 4-bit export: not QLoRA. Know both.
+  \item The retrieval set is small and AI-labelled, and the hybrid only ties dense on ranking; its real win is at the threshold step. Hinglish card coverage is 33\%.
+  \item The Python version wasn't re-graded by the judge; the 4.64 is the model's grade, and model and prompts didn't change.
+\end{itemize}
+\fi
+
+\textbf{One-line analogy.} A private counselling practice in a laptop: security checks every visitor, the librarian pulls the right worksheet only when it truly fits, the counsellor reads the case notes, and the junior counsellor was trained on a senior's model answers.
+
+\end{document}

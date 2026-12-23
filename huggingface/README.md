@@ -62,7 +62,7 @@ ollama run saathi
 ```
 
 Turn thinking off (`think: false` in the API), as Saathi does. The model expects Saathi's system
-prompt for best results; you can find it in `app/server/prompts.js` in the GitHub repository.
+prompt for best results; you can find it in `saathi/prompts.py` in the GitHub repository.
 
 ## Training
 
