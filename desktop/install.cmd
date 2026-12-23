@@ -37,7 +37,8 @@ rem Make Saathi create fresh shortcuts that point to the installed copy.
 del "%LOCALAPPDATA%\Saathi\shortcuts-created" >nul 2>&1
 
 echo  Starting Saathi...
-start "" "%DEST%\runtime\python\pythonw.exe" -m saathi.launcher
+rem Give Saathi its own (empty) input and output, so it doesn't hold this window's console open.
+start "" "%DEST%\runtime\python\pythonw.exe" -m saathi.launcher <nul >nul 2>nul
 
 echo.
 echo  Done. Saathi is installed. From now on, open it with the Saathi shortcut

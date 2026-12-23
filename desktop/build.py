@@ -311,8 +311,15 @@ def copy_models(config: dict, with_models: bool) -> None:
             shutil.copy2(models_src / 'blobs' / blob, OUT / 'models' / 'blobs' / blob)
 
 
+def ollama_runtime_dir() -> Path:
+    """Where to copy Ollama from: OLLAMA_RUNTIME_DIR (a folder with ollama.exe and lib/ollama,
+    e.g. an installed Saathi's runtime/ollama), else the normal Ollama install."""
+    override = os.environ.get('OLLAMA_RUNTIME_DIR')
+    return Path(override) if override else Path(os.environ.get('LOCALAPPDATA', ''), 'Programs', 'Ollama')
+
+
 def copy_ollama() -> None:
-    ollama_src = Path(os.environ.get('LOCALAPPDATA', ''), 'Programs', 'Ollama')
+    ollama_src = ollama_runtime_dir()
     if not (ollama_src / 'ollama.exe').exists():
         raise SystemExit('Install Ollama on this PC first; the package copies its runtime.')
     ollama_out = OUT / 'runtime' / 'ollama'
@@ -396,7 +403,7 @@ def dry_run(config: dict, with_models: bool) -> None:
     version = python_version()
     cached = CACHE / embed_zip_name(version)
     models_src = Path(os.environ['OLLAMA_MODELS']) if os.environ.get('OLLAMA_MODELS') else ROOT / 'models'
-    ollama_src = Path(os.environ.get('LOCALAPPDATA', ''), 'Programs', 'Ollama', 'ollama.exe')
+    ollama_src = ollama_runtime_dir() / 'ollama.exe'
     rows = [
         ('output folder', OUT, True),
         ('build Python', Path(sys.executable), True),
