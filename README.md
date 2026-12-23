@@ -10,19 +10,40 @@ It is not a licensed therapist and does not replace one.
 fine-tuned for this app (graded 4.64 / 5 against 4.54 for the base model; Hinglish 3.40 → 4.80).
 The model card is also in [huggingface/README.md](huggingface/README.md).
 
-## Getting the models (after cloning)
+## Restoring the full setup (after cloning)
 
-Models are too big for GitHub, so they aren't in this repository. With
-[Ollama](https://ollama.com) installed:
+This repository holds the code (about 40 MB). The models are too big for GitHub: the fine-tuned
+model is on [Hugging Face](https://huggingface.co/devarshh08/saathi-4b-gguf), and the two helper
+models come from Ollama's library. Together they rebuild the complete working setup, about 15 GB.
 
-```
-set OLLAMA_MODELS=%cd%\models
-ollama pull embeddinggemma
-```
+1. Install [Ollama](https://ollama.com) and [Node.js](https://nodejs.org) 22 or newer.
+2. Clone this repository (or download it as a zip and unzip it).
+3. Double-click **Restore full setup.cmd** and leave it running (about 20 to 40 minutes, mostly
+   downloads; it needs about 25 GB free while it runs). It:
+   - downloads `saathi-Q4_K_M.gguf` from Hugging Face and adds it to Ollama as `saathi`;
+   - downloads the search model (`embeddinggemma`, 0.6 GB) and the grader (`gemma4:12b`, 8 GB);
+   - installs the app's packages and builds the interface;
+   - builds the installer package, `release\Saathi-windows.zip`.
 
-Then download `saathi-Q4_K_M.gguf` from the Hugging Face page into the `huggingface/` folder, then run
-`ollama create saathi -f huggingface\Modelfile` from the repository folder. For testing changes, also
-`ollama pull gemma4:12b` (the grader).
+   Everything goes into this folder (`models\`, `release\`), using a private Ollama on its own port,
+   so any other Ollama on the PC isn't affected. If a step fails, fix it and run the script again:
+   finished downloads aren't repeated.
+4. Double-click **Start AI Therapist.cmd** to use it.
+
+| What | Where it comes from | Size |
+|---|---|---|
+| Code, tests, docs, training scripts, exercise cards, VA manuals | this repository | 40 MB |
+| Fine-tuned chat model `saathi` | Hugging Face | 2.8 GB |
+| Search model `embeddinggemma` | Ollama library | 0.6 GB |
+| Grader `gemma4:12b` (only for testing changes) | Ollama library | 8 GB |
+| Installer package `release\Saathi-windows.zip` | built by the script | 3.8 GB |
+
+Your own notes are never in the repository or on Hugging Face. Keep a copy of your data folder
+yourself; Saathi opens it with "Continue from another device".
+
+To do the model steps by hand instead: set `OLLAMA_MODELS` to this folder's `models`, download
+`saathi-Q4_K_M.gguf` into `huggingface\`, run `ollama create saathi -f huggingface\Modelfile`, then
+`ollama pull embeddinggemma` and `ollama pull gemma4:12b`.
 
 ## Starting it
 
