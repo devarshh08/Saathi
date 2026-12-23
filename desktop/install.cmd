@@ -18,10 +18,10 @@ if /i "%SRC%"=="%DEST%\" (
 )
 
 rem Close a running copy first, or its files can't be replaced.
-powershell -NoProfile -Command "$d = Join-Path $env:LOCALAPPDATA 'Programs\Saathi'; Get-Process node,ollama,llama-server -ErrorAction SilentlyContinue | Where-Object { $_.Path -like ($d + '\*') } | Stop-Process -Force" >nul 2>&1
+powershell -NoProfile -Command "$d = Join-Path $env:LOCALAPPDATA 'Programs\Saathi'; Get-Process pythonw,python,ollama,llama-server -ErrorAction SilentlyContinue | Where-Object { $_.Path -like ($d + '\*') } | Stop-Process -Force" >nul 2>&1
 
 rem Replace the app files from an earlier version (your data folder is never in here).
-for %%F in (app runtime knowledge models) do if exist "%DEST%\%%F" rmdir /s /q "%DEST%\%%F"
+for %%F in (app runtime web knowledge models) do if exist "%DEST%\%%F" rmdir /s /q "%DEST%\%%F"
 
 echo  Copying files (about 5 GB, this takes a minute or two)...
 robocopy "%SRC%." "%DEST%" /E /XF "Install Saathi.cmd" /NFL /NDL /NJH /NJS /NP /R:2 /W:2 >nul
@@ -37,7 +37,7 @@ rem Make Saathi create fresh shortcuts that point to the installed copy.
 del "%LOCALAPPDATA%\Saathi\shortcuts-created" >nul 2>&1
 
 echo  Starting Saathi...
-start "" /min "%DEST%\runtime\node\node.exe" "%DEST%\app\desktop\launcher.mjs"
+start "" "%DEST%\runtime\python\pythonw.exe" -m saathi.launcher
 
 echo.
 echo  Done. Saathi is installed. From now on, open it with the Saathi shortcut

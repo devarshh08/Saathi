@@ -13,7 +13,7 @@ choice /c YN /m " Uninstall Saathi"
 if errorlevel 2 exit /b 0
 
 rem Close Saathi and remove its shortcuts.
-powershell -NoProfile -Command "$d = Join-Path $env:LOCALAPPDATA 'Programs\Saathi'; Get-Process node,ollama,llama-server -ErrorAction SilentlyContinue | Where-Object { $_.Path -like ($d + '\*') } | Stop-Process -Force; foreach ($f in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) { Remove-Item -LiteralPath (Join-Path $f 'Saathi.lnk') -ErrorAction SilentlyContinue }" >nul 2>&1
+powershell -NoProfile -Command "$d = Join-Path $env:LOCALAPPDATA 'Programs\Saathi'; Get-Process pythonw,python,ollama,llama-server -ErrorAction SilentlyContinue | Where-Object { $_.Path -like ($d + '\*') } | Stop-Process -Force; foreach ($f in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) { Remove-Item -LiteralPath (Join-Path $f 'Saathi.lnk') -ErrorAction SilentlyContinue }" >nul 2>&1
 
 rem Saathi's own settings, logs and window profile on this PC (not your data folder).
 if exist "%LOCALAPPDATA%\Saathi" rmdir /s /q "%LOCALAPPDATA%\Saathi"

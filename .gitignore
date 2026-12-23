@@ -6,8 +6,17 @@ training/output/
 
 app/node_modules/
 app/dist/
+web/node_modules/
+web/dist/
 
 release/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+# Downloads cached by desktop/build.py (the embeddable Python)
+.cache/
 
 # Personal archives and model files (the model lives on Hugging Face)
 *.7z
