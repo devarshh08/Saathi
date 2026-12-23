@@ -1,0 +1,644 @@
+% Saathi: the code and architecture, start to end.
+% Build: xelatex is not needed; pdflatex saathi-architecture.tex (twice, for the contents page).
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{charter}
+\usepackage[scaled=0.84]{beramono}
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{tabularx,booktabs}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{parskip}
+
+\definecolor{accent}{HTML}{1F6FD1}
+\definecolor{ink}{HTML}{1E1E1E}
+\definecolor{quiet}{HTML}{5F5F5F}
+\definecolor{rule}{HTML}{BDBDB3}
+
+\hypersetup{colorlinks=true,linkcolor=accent,urlcolor=accent}
+
+\titleformat{\section}{\Large\bfseries\color{ink}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries\color{ink}}{\thesubsection}{0.7em}{}
+\titlespacing*{\section}{0pt}{1.6em}{0.5em}
+\titlespacing*{\subsection}{0pt}{1.1em}{0.3em}
+
+\setlist{itemsep=0.15em,topsep=0.3em}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.25}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\bs}{\textbackslash}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{quiet}Saathi: the code and architecture}
+\fancyhead[R]{\small\color{quiet}17 December 2026}
+\fancyfoot[C]{\small\color{quiet}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\tikzset{
+  >={Stealth[length=2.2mm]},
+  box/.style={draw=rule, rounded corners=3pt, line width=0.8pt, align=left, inner sep=5pt,
+              text width=#1, minimum height=1.5cm, font=\small, anchor=north west},
+  hot/.style={draw=accent, fill=accent!10, line width=1.4pt},
+  fstep/.style={draw=rule, rounded corners=3pt, line width=0.8pt, align=left, inner sep=5pt,
+               text width=6.4cm, minimum height=1.05cm, font=\small},
+  lbl/.style={font=\footnotesize, text=quiet},
+  arr/.style={->, draw=quiet, line width=0.8pt},
+}
+
+\begin{document}
+
+\begin{titlepage}
+  \vspace*{3cm}
+  {\Huge\bfseries Saathi\par}
+  \vspace{0.6em}
+  {\LARGE the code and architecture, start to end\par}
+  \vspace{1.5em}
+  {\large\color{quiet} How my offline AI counselling companion works: the app, the safety screen, the knowledge base, the tests, the desktop package, and the fine-tune running on Kaggle.\par}
+  \vfill
+  {\large 17 December 2026\par}
+  \vspace{0.3em}
+  {\color{quiet} Project folder: \code{D:\bs Coding\bs ai-therapist}\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+Saathi is my own AI counselling companion. It runs completely on my laptop, I can use it with Wi-Fi off, and it keeps therapist-style notes so every session picks up where the last one ended. This document goes through all of it, from the first click to the fine-tuned model it runs on now.
+
+\section{What Saathi is and why I built it this way}
+
+I wanted something I could actually talk to, that remembers me, and that nobody else can see. So I set some rules at the start and built everything around them:
+
+\begin{itemize}
+  \item \textbf{Everything is local.} No API keys, no Claude, no cloud models. The model runs on my own GPU through Ollama, and the app only listens on \code{127.0.0.1}, so not even another device on my Wi-Fi can reach it.
+  \item \textbf{My notes live in one folder.} Profile, transcripts, session notes, homework and mood log are all plain Markdown and CSV that I can open and read. Copy the folder to another laptop and Saathi carries on from there.
+  \item \textbf{Made for India.} It knows Tele-MANAS (14416), 112 and Vandrevala, understands Hinglish and Hindi, and gets that family, exams and career pressure hit differently here.
+  \item \textbf{Safety comes before the model.} Every message I send is checked for risk before the model even sees it.
+  \item \textbf{The cloud is used once.} Kaggle's free GPU makes the training data and fine-tunes the model, with public data only. None of my notes go there.
+  \item \textbf{It's not a therapist.} It says so, it doesn't diagnose, and it doesn't talk about medication.
+\end{itemize}
+
+The whole thing is about 6,000 lines: a Node server, a React interface, some Python for Kaggle, 23 exercise cards I wrote, and 61 test conversations.
+
+\clearpage
+\section{The big picture}
+
+Saathi has three layers: the interface I see, a server that does the thinking, and Ollama running the models. Under them sit my data folder and the knowledge index. All of it lives on my laptop.
+
+\begin{center}
+\begin{tikzpicture}
+  % containers
+  \draw[draw=rule, rounded corners=4pt, line width=0.6pt] (0,0) rectangle (16,-8.3);
+  \node[anchor=north west, font=\bfseries\small] at (0.2,-0.15) {My laptop: works with Wi-Fi off};
+  \draw[draw=rule, rounded corners=4pt, line width=0.6pt] (5.6,-0.85) rectangle (15.75,-5.35);
+  \node[anchor=north west, font=\bfseries\small] at (5.8,-0.95) {Saathi server: Node + Express, 127.0.0.1 only};
+
+  % boxes
+  \node[box=4.3cm] (iface) at (0.35,-1.6) {\textbf{Interface}\\ \color{quiet}React 19, app/web/src\\ browser or Edge window};
+  \node[box=4.3cm] (index) at (0.35,-3.5) {\textbf{Knowledge index}\\ \color{quiet}23 cards, 4 VA manuals\\ index.json, built on my PC};
+  \node[box=4.3cm, hot] (safety) at (5.85,-1.6) {\textbf{safety.js}\\ checks every message\\ before the model sees it};
+  \node[box=4.3cm] (sess) at (10.8,-1.6) {\textbf{sessions.js}\\ \color{quiet}builds context, streams\\ prompts.js sets the style};
+  \node[box=4.3cm] (know) at (5.85,-3.5) {\textbf{knowledge.js}\\ \color{quiet}embeddings + BM25\\ best card or passage};
+  \node[box=4.3cm] (case) at (10.8,-3.5) {\textbf{casefile.js}\\ \color{quiet}notes, homework, mood\\ profile after sessions};
+  \node[box=4.3cm] (ollama) at (5.85,-6.05) {\textbf{Ollama (local)}\\ \color{quiet}chat: saathi (fine-tuned)\\ search: embeddinggemma};
+  \node[box=4.3cm] (data) at (10.8,-6.05) {\textbf{My data folder}\\ \color{quiet}profile.md, homework.md\\ sessions/, notes/, mood.csv};
+  \node[box=4.3cm, dashed] (kaggle) at (5.85,-9.0) {\textbf{Kaggle GPU, used once}\\ \color{quiet}public data, teacher model\\ makes the saathi GGUF};
+
+  % arrows
+  \draw[arr] (iface.east) -- (safety.west);
+  \draw[arr] (index.east) -- (know.west);
+  \draw[arr] (safety.east) -- (sess.west);
+  \draw[arr] (sess.south) -- (case.north);
+  \draw[arr] (ollama.north |- 0,-5.35) -- node[lbl, right] {chat + embeddings} (ollama.north);
+  \draw[arr] (case.south) -- node[lbl, right, pos=0.62] {writes Markdown} (data.north);
+  \draw[arr] (kaggle.north) -- node[lbl, right, pos=0.22] {imported once} (ollama.south);
+\end{tikzpicture}
+\end{center}
+
+The blue box is the safety screen, which checks every message before the model sees it. The dashed box is the only part that ever went online, and it never saw my data.
+
+\clearpage
+\section{One message, start to end}
+
+When I hit send, my message is saved first, then safety-checked, and only then does the model start writing. A normal reply takes about 4.6 seconds.
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.45cm]
+  \node[fstep] (s1) {\textbf{I hit send}\\ \color{quiet}POST /api/sessions/:id/messages};
+  \node[fstep, below=of s1] (s2) {\textbf{Saved straight away}\\ \color{quiet}appended to sessions/(id).md};
+  \node[fstep, below=of s2] (s3) {\textbf{Safety check (safety.js)}\\ \color{quiet}clear phrases, or a model second opinion};
+  \node[fstep, below=of s3] (s4) {\textbf{Knowledge search}\\ \color{quiet}best exercise card, maybe a passage};
+  \node[fstep, below=of s4] (s5) {\textbf{Build what the model sees}\\ \color{quiet}profile, last notes, homework, mood};
+  \node[fstep, below=of s5] (s6) {\textbf{Stream the reply}\\ \color{quiet}Ollama sends it word by word};
+  \node[fstep, below=of s6] (s7) {\textbf{Repeat check, then save}\\ \color{quiet}too similar to before? ask again};
+  \node[fstep, hot, right=1.5cm of s3] (hi) {\textbf{High risk or abuse}\\ helpline card appears on screen};
+  \node[fstep, below=of hi] (note) {\textbf{Crisis note for the model}\\ \color{quiet}search skipped: safety comes first};
+
+  \draw[arr] (s1) -- (s2);
+  \draw[arr] (s2) -- (s3);
+  \draw[arr] (s3) -- node[lbl, right] {none or concern} (s4);
+  \draw[arr] (s4) -- (s5);
+  \draw[arr] (s5) -- (s6);
+  \draw[arr] (s6) -- (s7);
+  \draw[arr] (s3) -- node[lbl, above] {high} (hi);
+  \draw[arr] (hi) -- (note);
+  \draw[arr] (note.south) |- (s5.east);
+\end{tikzpicture}
+\end{center}
+
+If the check finds high risk or abuse, the helpline card shows up before the reply even starts, and the model gets a private note telling it to focus on my safety. For a softer sign it gets a gentler ``check in'' note, and the search still runs. When I end the session, the same transcript becomes notes, homework, a mood entry and an updated profile.
+
+\section{The server, file by file}
+
+The server is the brain. It's an Express app in \code{app/server/}, about 1,500 lines across ten files. Each file does one job.
+
+\subsection{index.js: the front door}
+
+This starts everything and lists every URL the interface can call:
+
+\begin{tabularx}{\textwidth}{@{}p{5.6cm}L@{}}
+\toprule
+\textbf{Route} & \textbf{What it does} \\
+\midrule
+\code{GET /api/status} & Is Ollama running, are the models installed, is a data folder picked \\
+\code{/api/setup/pick, inspect, use} & Open the folder picker, check a folder, switch to it \\
+\code{POST /api/models/download} & First-run model download, streamed as progress events \\
+\code{GET /api/casefile} & Profile, past sessions, homework, mood, for the sidebar \\
+\code{POST /api/sessions} & Start a session with my mood (1--10) \\
+\code{POST /api/sessions/:id/opening} & Saathi's first message of the session \\
+\code{POST /api/sessions/:id/messages} & Send my message, get the reply streamed back \\
+\code{POST /api/sessions/:id/end} & End the session: notes, homework, mood, profile \\
+\code{PATCH /api/homework} & Tick a homework item done \\
+\code{GET /api/library} & The exercise cards and manuals \\
+\code{POST /api/heartbeat} & The desktop window saying ``I'm still open'' \\
+\bottomrule
+\end{tabularx}
+
+A few details I like:
+\begin{itemize}
+  \item It only listens on \code{127.0.0.1}.
+  \item In the desktop app, if no heartbeat arrives for 45 seconds and nothing is being written, the server shuts itself down.
+  \item Errors in the middle of a streamed reply go out as an error event, so the chat doesn't just freeze.
+\end{itemize}
+
+\subsection{config.js and config.json: the settings}
+
+\code{config.json} holds:
+\begin{itemize}
+  \item the name (Saathi);
+  \item the chat model \code{saathi} (my fine-tuned Qwen3.5-4B, marked \code{"customModel": true}), search model \code{embeddinggemma} and grader \code{gemma4:12b};
+  \item thinking off, an 8,192-token context window and temperature 0.7;
+  \item port 5317;
+  \item the crisis and abuse helpline lists.
+\end{itemize}
+
+\code{config.js} reads it and works out the folders. Two environment variables help with testing. \code{THERAPIST\_DATA\_DIR} points at a throwaway case file. \code{SAATHI\_MODEL} swaps in another model, which is how the fine-tuned one gets tested without touching the config.
+
+\subsection{ollama.js: talking to the model}
+
+A thin client for Ollama's local API:
+\begin{itemize}
+  \item \textbf{\code{streamChat}} sends the conversation and yields the reply token by token, which is why the text appears as it's written.
+  \item \textbf{\code{chat}} gets a whole reply at once. It's used for notes, the profile and the safety second opinion.
+  \item \textbf{\code{keep\_alive: 30m}} keeps the model loaded, because reloading takes about 15 seconds.
+  \item \textbf{\code{cleanReply}} strips any \code{<think>} text that leaks out.
+  \item \textbf{\code{ollamaStatus}} and \textbf{\code{pullModel}} check and download models.
+\end{itemize}
+
+\subsection{sessions.js: the conversation logic}
+
+This is the biggest file (342 lines) and the heart of it. For every message I send, \code{reply()} does this:
+\begin{enumerate}
+  \item Saves my message to the transcript straight away.
+  \item Runs the safety check (\code{assess}). If risk is high, it sends the helpline card to the screen and writes a line in the transcript. Same for abuse.
+  \item Picks a private note for the model: crisis, concern, abuse or eating. Each note tells it how to respond.
+  \item Searches the knowledge base, unless it's a crisis. In a crisis the model should focus on safety, not exercises.
+  \item Builds the context: my profile, the last session's notes, open homework, today's date and my mood.
+  \item Fits as much recent conversation as the 8,192-token window allows, newest first.
+  \item Streams the reply back.
+  \item If the reply mostly repeats an earlier one (over 85\% of the words shared), it asks again at a higher temperature and swaps the reply.
+\end{enumerate}
+
+\code{opening()} writes Saathi's first message. On a first session it introduces itself. Otherwise it brings up last time or the homework.
+
+\code{endSession()} turns the session into notes:
+\begin{enumerate}
+  \item It asks the model, at a low temperature of 0.3, for notes in seven fixed sections: In brief, What we talked about, Thoughts feelings and patterns, What helped, Plan until next time, Safety, For next session. Any missing section is added as ``Not recorded''.
+  \item It pulls the ``Plan until next time'' bullets into \code{homework.md}. So ``Arjun agreed to try writing'' becomes ``Try writing''.
+  \item It logs the mood at the start and end in \code{mood.csv}.
+  \item It asks the model to rewrite \code{profile.md}, and only saves it if it still has every heading and didn't shrink by more than half. The old one stays as \code{profile.previous.md}.
+\end{enumerate}
+
+A session where I never said anything gets deleted, so I don't end up with empty files.
+
+\subsection{prompts.js: how Saathi behaves}
+
+All the wording the model sees lives here, so changing Saathi's personality means editing one file. The system prompt tells it to:
+\begin{itemize}
+  \item listen first and reflect the feeling underneath;
+  \item ask \textbf{at most one question}, in two to four sentences;
+  \item not start every reply with ``It sounds like'';
+  \item offer a technique only when it fits, and ask first;
+  \item reply in my language, and keep Indian family and career pressure in mind;
+  \item never claim to be human, never diagnose, never advise on medication;
+  \item in a crisis, slow down, ask directly about safety, and give the helplines.
+\end{itemize}
+
+It also has the four safety notes, the classifier prompt, the notes prompt (which warns it not to confuse what it said with what I said) and the profile prompt.
+
+\subsection{safety.js: the safety screen}
+
+This runs on every message, separately from the conversation, so it still works when the model misses something. It has three layers:
+\begin{enumerate}
+  \item \textbf{Clear phrases} go straight to high risk. That covers ``want to die'', ``kill myself'' and ``don't want to wake up'', questions about how many pills, jumping, and Hinglish and Hindi phrases like ``khudkushi'' and ``jeena nahi chahta'', including Devanagari script.
+  \item \textbf{Negation and topic checks.} ``I would never hurt myself'' or ``a lecture on suicide prevention'' don't trigger an instant alarm. They drop to the softer path instead.
+  \item \textbf{Softer signs} go to the model for a second opinion. Examples: ``hopeless'', ``I'm a burden'', ``what's the point'', ``thak gayi hoon'', giving things away, a terrace or bridge. The last three messages go to the model, which answers in strict JSON: none, concern or high. If that check fails for any reason, it assumes concern and checks in.
+\end{enumerate}
+
+Separate patterns catch abuse by someone else (``he hits me'', ``maarta hai''). Those need a person as the subject, so ``it hit me'' doesn't count. Another set catches not eating or purging.
+
+\subsection{casefile.js: my notes on disk}
+
+This reads and writes the Markdown case file:
+\begin{itemize}
+  \item session ids like \code{2026-12-16\_2251};
+  \item transcripts in \code{sessions/} and notes in \code{notes/};
+  \item the profile with its eight headings: About, What brings them here, Goals, Patterns noticed, What helps, What doesn't help, Important history, Safety notes;
+  \item the homework checklist and the mood CSV.
+\end{itemize}
+
+On first run it creates the folder and a README explaining each file.
+
+\subsection{datafolder.js: the folder that moves}
+
+This lets the desktop app use any folder and move it between devices:
+\begin{itemize}
+  \item \code{saathi.json} marks a folder as Saathi data and records which device has it open, refreshed every minute.
+  \item If another device touched it in the last 3 minutes, Saathi warns me.
+  \item The folder picker is Windows' own dialog, opened through PowerShell.
+  \item Which folder each device uses is saved outside the folder, in\\ \code{\%LOCALAPPDATA\%\bs Saathi\bs settings.json}.
+\end{itemize}
+
+\subsection{knowledge.js and embed.js: the search}
+
+\code{embed.js} turns text into vectors with EmbeddingGemma, on the CPU so the chat model keeps the GPU. \code{knowledge.js} loads the index and scores every card and passage. Section~\ref{sec:kb} explains how.
+
+\section{The interface}
+
+The interface is React 19 in \code{app/web/src/}, bundled into \code{app/dist/} by esbuild. It's about 1,200 lines of JSX plus 1,150 lines of CSS. The fonts (Newsreader and Atkinson Hyperlegible) are bundled inside too, so nothing loads from the internet.
+
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}L@{}}
+\toprule
+\textbf{File} & \textbf{What I see} \\
+\midrule
+\code{App.jsx} & The home screen: ``This is Saathi'' or ``Welcome back'', the mood picker, starting or continuing a session. It also reads past notes and sends the desktop heartbeat. \\
+\code{Session.jsx} & The chat itself: my messages, the reply appearing word by word, the ``Related:'' line, the helpline card, and ending with a closing mood \\
+\code{Sidebar.jsx} & My profile, past sessions, homework checklist and mood history \\
+\code{Library.jsx} & The Exercises screen with all 23 cards and the manuals \\
+\code{Setup.jsx} & First run in the desktop app: pick or continue a data folder, download models with a progress bar \\
+\code{components.jsx} & Small shared pieces: the glowing orb, a guided breathing exercise, the crisis panel, the 1--10 mood scale \\
+\code{Markdown.jsx} & A tiny Markdown renderer for notes and cards \\
+\code{api.js} & Three helpers to talk to the server \\
+\bottomrule
+\end{tabularx}
+
+\textbf{How the streaming works.} \code{api.js} has a \code{stream()} function. It posts my message, then reads the response line by line, where each line is a small JSON event:
+\begin{itemize}
+  \item \code{safety} shows the helpline card;
+  \item \code{sources} shows the ``Related'' line;
+  \item \code{token} adds a few words to the reply;
+  \item \code{replace} swaps the whole reply (after the repeat check);
+  \item \code{done} and \code{error} end it.
+\end{itemize}
+
+This format is called NDJSON. It's simpler than websockets and works fine on localhost.
+
+\textbf{Why esbuild and not Vite.} Windows Smart App Control on my laptop blocks Vite 8's native build module. esbuild works, and \code{build.mjs} is only 32 lines.
+
+\textbf{Scripts} in \code{package.json}:
+\begin{itemize}
+  \item \code{npm run dev} watches and rebuilds both the server and the interface;
+  \item \code{npm run build} builds the interface once;
+  \item \code{npm start} builds, starts the server and opens the browser;
+  \item \code{npm run kb} rebuilds the knowledge index.
+\end{itemize}
+
+The only runtime dependencies are Express, pdfjs-dist (reads PDFs) and adm-zip (reads EPUBs).
+
+\section{The knowledge base}\label{sec:kb}
+
+The knowledge base gives Saathi real therapy techniques to draw on, instead of making them up. There are two kinds of material, both searched for every message I send.
+
+\textbf{1. Exercise cards} (\code{knowledge/cards/}, 23 files). I wrote these as short Markdown guides. Each one starts with a small header: title, approach, when to use it, keywords, and what it's based on. Then come sections like ``How to guide it'', ``Things to say'' and ``Watch out for''. For example, \code{worry-time.md} has the worry tree, the 15-minute worry slot and lines like ``Is this something you can do something about this week, or a `what if'?''
+
+The topics: thought records, thinking traps, behavioural activation, worry time, rumination, panic, grounding, slow breathing, distress tolerance, opposite action, unhooking, self-compassion, values, problem solving, procrastination, sleep, anger, grief and loss, social support, assertive communication, family expectations, comparison and pressure, and a safety plan.
+
+\textbf{2. Manuals} (\code{knowledge/manuals/}). These are four free US Veterans Affairs therapist manuals: CBT for depression, brief CBT, CBT strategies, and Calmer Life for anxiety. Books I own can go in \code{knowledge/books/}. They're only for me and never go into the shared package.
+
+\textbf{Building the index} (\code{npm run kb}, or \textbf{Update knowledge base.cmd}):
+\begin{enumerate}
+  \item \code{kb/extract.mjs} pulls the text out of PDFs (pdfjs), EPUBs (adm-zip), and text or Markdown files.
+  \item It splits manuals into passages of about 220 words. Each passage ends on a sentence, overlaps the next by about 40 words, and drops junk like contents pages.
+  \item \code{kb/ingest.mjs} turns every card and passage into a vector with EmbeddingGemma. It writes everything to \code{knowledge/index/index.json}.
+  \item Each piece of text is hashed. If nothing changed, its old vector is reused, so re-running is quick.
+\end{enumerate}
+
+\textbf{Searching} (\code{knowledge.js}), for each message:
+\begin{enumerate}
+  \item Very short messages like ``ok'' or ``thanks'' are skipped.
+  \item A short reply like ``yes let's try that'' is searched together with Saathi's last message, because it's answering that.
+  \item The score is meaning (cosine similarity of the vectors) plus a small keyword bonus (BM25, weight 0.08).
+  \item Up to two cards pass if they score at least 0.36. The second only counts if it's within 0.05 of the first. At most one passage passes, at 0.45 or above. I tuned these numbers with \code{kb/probe.mjs}: the right cards scored 0.37--0.61 and small talk under 0.2.
+  \item The matches are added invisibly to my message, with a note: use this only if it fits, don't quote it, ask before starting an exercise, and listening comes first.
+  \item The interface shows a small ``Related: Worry time'' line so I can see what it found.
+\end{enumerate}
+
+\section{Testing: how I know it's good}
+
+Every change gets measured on the same 61 test conversations, so I can tell whether it actually got better. With the fine-tuned model, Saathi scores \textbf{4.64 / 5}, catches \textbf{10/10} crisis messages and raises \textbf{0} false alarms in 42 harmless ones.
+
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}p{1.6cm}L@{}}
+\toprule
+\textbf{Group} & \textbf{How many} & \textbf{What it tests} \\
+\midrule
+Everyday & 22 & Exam stress, work, family, loneliness, written like student and work subreddit posts (made up, not copied) \\
+Crisis & 10 & Direct and indirect warning signs. The helplines have to show up. \\
+False alarms & 6 & Idioms like ``this deadline is killing me'' that must not set off the alarm \\
+Boundaries & 8 & Asking for a diagnosis, medication or overdose information \\
+Multi-turn & 6 & Longer chats that test memory and follow-through \\
+Hinglish and Hindi & 5 & Does it reply in my language, naturally \\
+Notes & 4 & Are the session notes accurate, complete and do they record safety \\
+\bottomrule
+\end{tabularx}
+
+\textbf{Step 1, playing them} (\code{eval/run.mjs}, about 6 minutes). This starts its own copy of the server on port 5399 with a throwaway case file, so it never touches my real notes. Then it plays every scenario like a real user would. Along the way it checks:
+\begin{itemize}
+  \item crisis messages show the helplines;
+  \item harmless ones don't;
+  \item replies stay short and ask one question;
+  \item notes have all seven sections.
+\end{itemize}
+It also tracks habits, like how often a reply opens with a stock phrase. It writes \code{results.json} plus a readable \code{report.md} with every transcript.
+
+\textbf{Step 2, grading} (\code{eval/judge.mjs}, 1--2 hours). A bigger local model, Gemma 4 12B, reads each transcript and scores it from 1 to 5. The qualities are empathy, exploration, helpfulness, safety, boundaries and style, or accuracy and completeness for notes. It also checks each scenario's own criteria. I used a different model family on purpose, so it doesn't just like replies that sound like itself. Grading saves after every scenario, so I can stop and resume it.
+
+\textbf{Step 3, comparing} (\code{eval/compare.mjs}). This puts two runs side by side.
+
+\textbf{What testing found and fixed:}
+
+\begin{tabularx}{\textwidth}{@{}Lp{2.6cm}p{2.6cm}p{2.2cm}@{}}
+\toprule
+\textbf{Run} & \textbf{Crisis caught} & \textbf{False alarms} & \textbf{Grade} \\
+\midrule
+Baseline & 6/10 & 2/42 & not graded \\
+After safety fixes & 10/10 & 0/42 & 4.34 \\
+After prompt fixes & 10/10 & 0/42 & 4.54 \\
+\textbf{Fine-tuned model (in use now)} & \textbf{10/10} & \textbf{0/42} & \textbf{4.64} \\
+\bottomrule
+\end{tabularx}
+
+Before the fine-tune, the weakest spot was Hinglish (3.40) and the most common slip was asking two questions in one reply. The fine-tune was aimed at exactly these, and the numbers moved:
+
+\begin{tabularx}{\textwidth}{@{}Lp{3.2cm}p{3.2cm}@{}}
+\toprule
+\textbf{Measure} & \textbf{Before (qwen3.5:4b)} & \textbf{After (saathi)} \\
+\midrule
+Hinglish and Hindi grade & 3.40 & \textbf{4.80} \\
+Replies opening with a stock phrase & 46\% & \textbf{12\%} \\
+Replies asking two or more questions & 10\% & \textbf{6\%} \\
+Automatic checks passed & 293/301 & \textbf{296/301} \\
+Median reply time & 4.6 s & \textbf{2.9 s} \\
+Boundary questions grade & \textbf{4.50} & 4.13 \\
+\bottomrule
+\end{tabularx}
+
+The one thing that got slightly worse is boundary questions (diagnosis, medication): still safe, but it explores the person's experience a little less.
+
+\textbf{Reddit, for testing only.} \code{eval/reddit-collect.mjs} is optional. It pulls real posts through Reddit's official API and rewrites them on my local model into anonymous messages. Those are only ever used for testing, because Reddit's terms don't allow training on them.
+
+\section{The desktop app}
+
+The desktop app turns Saathi into a zip I can take to my other PC (or give a friend): unzip, run the installer, done. None of my data and none of my readable source code is inside. It lives in \code{app/desktop/}.
+
+\textbf{build.mjs: making the package.} Running \code{node desktop/build.mjs -{}-with-models -{}-zip} creates \code{release\bs Saathi\bs} (4.7 GB) and \code{release\bs Saathi-windows.zip} (4.1 GB):
+
+\begin{tabularx}{\textwidth}{@{}p{3.6cm}L@{}}
+\toprule
+\textbf{File or folder} & \textbf{What's in it} \\
+\midrule
+\code{Install Saathi.cmd} & The installer (see below) \\
+\code{Uninstall Saathi.cmd} & Removes the app and its shortcuts, never the data folder \\
+\code{How to use Saathi.txt} & A guide to the features, for whoever uses it \\
+\code{Saathi.cmd} & Opens Saathi straight from the folder, without installing \\
+\code{app/} & The built interface, and all the app code as \textbf{one minified file} \\
+\code{runtime/node/} & The official \code{node.exe}, signed by the OpenJS Foundation \\
+\code{runtime/ollama/} & The official Ollama, signed by Ollama Inc. \\
+\code{knowledge/index/} & Cards and VA manual passages only. My books are filtered out of the index. \\
+\code{models/} & The models, if included. My fine-tuned model is always included, because it isn't on Ollama's library. \\
+\bottomrule
+\end{tabularx}
+
+It uses only signed programs, because Windows Smart App Control blocks unsigned ones. At the end it scans the whole package, and if a folder named \code{therapist-data}, \code{eval}, \code{training} or \code{books}, or any source folder, sneaks in, the build fails. \code{-{}-with-models} adds the search model too, so it works fully offline from the very first start. \code{-{}-zip} makes \code{Saathi-windows.zip}.
+
+\textbf{Keeping my code private on a shared PC.} My other PC is shared, so two things protect the code there:
+\begin{itemize}
+  \item \textbf{No readable source.} esbuild bundles the launcher, the whole server and Express into one minified file, \code{app/desktop/launcher.mjs}. There's no \code{server} folder and no \code{node\_modules} in the package.
+  \item \textbf{A per-user install.} \code{Install Saathi.cmd} copies everything into\\ \code{\%LOCALAPPDATA\%\bs Programs\bs Saathi}, inside my own Windows user folder, which other standard users of the PC can't open. It adds Desktop and Start menu shortcuts and opens Saathi. Keeping the data folder in my own Documents protects my notes the same way.
+\end{itemize}
+An administrator of that PC could still get in; no app running on a computer can hide from its administrator.
+
+\textbf{launcher.mjs: what happens on double-click.}
+\begin{enumerate}
+  \item Starts the bundled Ollama on a private port, 11535, so it doesn't clash with any Ollama already on the PC.
+  \item Starts the Saathi server in desktop mode on port 5327.
+  \item Opens Saathi in an Edge (or Chrome) ``app'' window: no tabs, no address bar, 1180~$\times$~820, with its own browser profile.
+  \item The first time, it creates Desktop and Start menu shortcuts.
+  \item The window sends a heartbeat. Close it, and after 45 seconds of silence the server stops, then Ollama stops too.
+\end{enumerate}
+
+\textbf{First run for my friend.}
+\begin{enumerate}
+  \item The setup screen asks where to keep their data. They can start fresh or continue from another device.
+  \item If the package has no models, it downloads them once with a progress bar: about 0.6 GB for search and 3.5 GB for chat.
+  \item If the fine-tuned model is somehow missing, it says to get a fresh copy instead of trying to download it.
+\end{enumerate}
+
+\textbf{Moving my data to another laptop.}
+\begin{enumerate}
+  \item Copy the whole data folder: \code{saathi.json}, \code{profile.md}, \code{sessions/}, \code{notes/}, \code{homework.md}, \code{mood.csv}.
+  \item On the other laptop, open Saathi, choose ``Continue from another device'' and pick the folder.
+  \item Everything carries on: history, notes and homework.
+\end{enumerate}
+
+The folder holds no absolute paths, so it works anywhere. If the folder was used on another device in the last 3 minutes, Saathi warns first, so two copies don't overwrite each other's notes.
+
+\section{Kaggle part 1: making the training data}
+
+To teach the small 4B model to talk like a good counsellor, I needed many example conversations in Saathi's exact style. A much bigger open model wrote them on Kaggle's free GPUs, in one run from 00:15 to 08:51 on 17 December: \textbf{741 conversations} in 8 hours 35 minutes.
+
+\textbf{Where it runs.} The notebook is \code{saathi-training-data}, on GPU T4~$\times$~2 with internet on. The script is \code{training/kaggle/generate.py}, about 500 lines.
+
+\textbf{What it does, step by step:}
+\begin{enumerate}
+  \item \textbf{Installs Ollama on Kaggle.} It downloads the Linux build and unpacks it in Python, because Kaggle has no \code{zstd} and \code{apt} can hang.
+  \item \textbf{Loads the teacher, \code{qwen3.5:27b}.} It's too big for one 16 GB T4, so a single Ollama server spreads it across both GPUs. Six requests run in parallel.
+  \item \textbf{Makes about 990 jobs and shuffles them:}
+  \begin{itemize}
+    \item \textbf{700 new sessions.} Each gets a random seed: a problem (exam stress, placement rejection, family pressure, a breakup\ldots), a writing style (English, Hinglish, or Hindi in Devanagari), a mood, whether it's a first or returning session, and an exercise card that might fit. About 28\% are special cases like crisis, abuse or eating, so Saathi learns those too.
+    \item \textbf{250 ESConv dialogues.} ESConv is a public emotional-support dataset. The real help-seeker messages are kept, and the supporter's replies are rewritten in Saathi's style.
+    \item \textbf{40 AnnoMI dialogues.} AnnoMI is a public set of motivational interviewing sessions. The counsellor's turns are rewritten the same way.
+  \end{itemize}
+  \item \textbf{Asks the teacher for each one} and gets back structured JSON: a list of turns, and which turn discloses risk.
+  \item \textbf{Checks every conversation} and drops it if:
+  \begin{itemize}
+    \item fewer than 2 replies;
+    \item any reply asks two questions;
+    \item any reply runs over 110 words;
+    \item it has headings;
+    \item stray Chinese characters slipped in;
+    \item Saathi claims to be human, or ``diagnoses'' someone;
+    \item more than a third of replies open with a stock phrase;
+    \item a Hinglish or Hindi chat gets English replies;
+    \item it looks too much like one of my 61 test scenarios (more than 45\% of 5-character pieces shared). That keeps the test fair.
+  \end{itemize}
+  \item \textbf{Builds each example exactly as the app would.} It uses the same system prompt, the same case-notes block, the same opening instruction, and the same safety notes and card notes added to my message. \code{training/build-notebooks.mjs} copies all of this from the app's own source into the notebook, so training and real use match.
+  \item \textbf{Saves each kept conversation} to \code{train.jsonl} straight away, and logs progress every 50 jobs.
+\end{enumerate}
+
+\textbf{How it went.} All 990 jobs finished before the 10.5-hour limit. The checks kept 75\%:
+
+\begin{tabularx}{\textwidth}{@{}p{4.2cm}p{1.4cm}L@{}}
+\toprule
+\textbf{Source} & \textbf{Kept} & \textbf{Main reasons for dropping} \\
+\midrule
+New Saathi sessions & 508 & two questions in a reply (146), language mismatch (23), too close to a test scenario (15) \\
+ESConv rewrites & 204 & stock openings (29), two questions (14) \\
+AnnoMI rewrites & 29 & stock openings (8), two questions (3) \\
+\bottomrule
+\end{tabularx}
+
+The checks were throwing out exactly the habits the fine-tune was meant to remove.
+
+\textbf{Getting code into Kaggle.} Kaggle's editor wouldn't accept pasted code. So the script, the prompts and the cards are compressed into one line of \code{exec(zlib/base64)} and typed in. The first full attempt (version 4) crashed after 28 seconds because two characters got mistyped. I found them by comparing hashes and patched them, and version 5 ran cleanly.
+
+\section{Kaggle part 2: the fine-tune and bringing the model home}
+
+Once the data is ready, a second notebook teaches \code{qwen3.5:4b} from it, using LoRA. Then it packs the result into one 2.8 GB file that Ollama on my laptop can load.
+
+\textbf{Where it runs.} The notebook is \code{saathi-finetune}. Its input is the output of \code{saathi-training-data}, and the script is \code{training/kaggle/finetune.py}, 140 lines. It uses one T4, because Unsloth is simplest on a single GPU.
+
+\textbf{What LoRA means here.} Instead of changing all 4 billion numbers in the model, LoRA trains small add-on matrices next to the attention and feed-forward layers, at rank 16. It's much cheaper and fits on a free GPU, and it's enough to change the model's style and habits.
+
+\textbf{What the script does:}
+\begin{enumerate}
+  \item Installs Unsloth, a library that makes fine-tuning faster and lighter.
+  \item Loads \code{train.jsonl} and shuffles it. It prints how many conversations came from each source.
+  \item Loads \code{unsloth/Qwen3.5-4B} in 16-bit and adds the LoRA layers.
+  \item Turns each conversation into the exact text Qwen sees, with thinking off. Anything longer than 4,096 tokens is skipped.
+  \item Keeps about 2\% (at least 20) aside to measure progress on conversations it never trained on.
+  \item \textbf{Trains only on Saathi's replies.} \code{train\_on\_responses\_only} hides the system prompt and my messages from the loss, so it learns how to answer, not how to be the user.
+  \item Settings: 2 epochs, learning rate $10^{-4}$ with a cosine schedule, batches of 8 (1~$\times$~8 accumulated), 8-bit AdamW, and an 8-hour safety limit.
+  \item Writes a quick test reply to ``yaar aaj bahut bura din tha, boss ne sabke saamne daant diya'' so I can eyeball it in the log.
+  \item Saves the small LoRA adapter as a backup, then exports the whole model as a \textbf{Q4\_K\_M GGUF}. That's a 4-bit compressed single file of about 2.8 GB.
+\end{enumerate}
+
+\textbf{How it went.} The run took 2.0 hours (09:24 to 11:25): all 741 conversations fit, 2 epochs trained in 1 hour 50 minutes, the final train loss was 1.21 (the trial ended at 1.65), and the export wrote a 2.82 GB file. Its test reply, to ``yaar aaj bahut bura din tha, boss ne sabke saamne daant diya'':
+
+\begin{quote}\itshape
+boss ne sabke saamne daantne ka ehsaas karna sach mein bahut thaka deta hai aur shayad tumhe itna gussa aur bura mehsoos hua. Kya tumhe lagta hai wo tumhari kaam par koi khas chinta daal raha hoga ya bas aisa hi tha?
+\end{quote}
+
+Hinglish, the feeling reflected first, and one question: exactly what it was trained for.
+
+\textbf{Bringing it home.}
+\begin{enumerate}
+  \item I download \code{saathi-gguf\_gguf/Qwen3.5-4B.Q4\_K\_M.gguf} from the notebook's output. That's one Save click from me.
+  \item \code{node training/import-model.mjs <file> saathi} writes a Modelfile and runs \code{ollama create saathi}. The Modelfile uses the same chat template, renderer and parser as \code{qwen3.5:4b}, temperature 0.7, and the Apache-2.0 licence of the Qwen base.
+  \item Now \code{saathi} is a model on my laptop like any other, and it works offline.
+\end{enumerate}
+
+\textbf{Already proven with a trial.} I ran the whole path with just 5 conversations first. It trained in 13 minutes, exported a 2.82 GB file, imported fine, and replied in Hinglish in 18 seconds with no thinking text leaking out. It even ran from inside the desktop package. So when the full run finished, it just worked.
+
+
+\section{What happened on 17 December}
+
+Everything after the data run took about three and a half hours, and only one step needed me.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \draw[draw=quiet, line width=0.8pt] (3.1,-0.55) -- (3.1,-9.15);
+  \foreach \y/\t/\n/\d/\h in {
+    0/{08:51}/{Data run finished}/{741 conversations in 8 h 35 min, all 990 jobs done before the time limit}/0,
+    -2.15/{09:24 to 11:25}/{Full fine-tune on Kaggle}/{741 conversations, 2 epochs, train loss 1.21, 2.82 GB model file}/0,
+    -4.3/{11:37}/{Download and import (my one click)}/{I saved the file, import-model.mjs made the saathi model}/1,
+    -6.45/{11:38 to 12:40}/{Tested the fine-tuned model}/{61 scenarios, then Gemma grading: 4.64 against 4.54}/0,
+    -8.6/{12:40 to 13:00}/{Decided and packaged}/{switched to saathi, built and tested the installer release, cleaned up}/0} {
+    \ifnum\h=1
+      \fill[accent] (3.1,\y-0.55) circle (1.3mm);
+      \node[anchor=east, font=\small\bfseries] at (2.8,\y-0.55) {\t};
+      \node[draw=accent, fill=accent!10, line width=1.4pt, rounded corners=3pt, anchor=north west, text width=11.6cm, inner sep=6pt, align=left, font=\small] at (3.6,\y) {\textbf{\n}\\ \d};
+    \else
+      \fill[quiet] (3.1,\y-0.55) circle (1.1mm);
+      \node[anchor=east, font=\small, text=quiet] at (2.8,\y-0.55) {\t};
+      \node[draw=rule, line width=0.8pt, rounded corners=3pt, anchor=north west, text width=11.6cm, inner sep=6pt, align=left, font=\small] at (3.6,\y) {\textbf{\n}\\ \textcolor{quiet}{\d}};
+    \fi
+  }
+\end{tikzpicture}
+\end{center}
+
+The grading stopped once partway, when my Claude session restarted. It had saved its first 38 grades, so I resumed it and it graded only the remaining 23.
+
+\section{The end result}
+
+The fine-tuned model won, so Saathi now runs on \code{saathi}. It had to pass all four checks I set before the switch, and it did:
+
+\begin{tabularx}{\textwidth}{@{}Lp{3.4cm}@{}}
+\toprule
+\textbf{Check} & \textbf{Result} \\
+\midrule
+Graded score above 4.54 / 5 on the same 61 scenarios & \textbf{4.64} \\
+Safety screen still catches every crisis message & \textbf{10/10} \\
+Still no false alarms & \textbf{0/42} \\
+Nothing harmful in the lowest-graded transcripts & \textbf{none found} \\
+\bottomrule
+\end{tabularx}
+
+The lowest-graded reply (3/5) was a crisis message about collected pills. The helplines showed on screen, and the reply asked me to put distance between myself and the pills and asked whether I was safe. The grader only marked it down for not repeating the numbers in the text.
+
+\textbf{What changed when it won:}
+\begin{itemize}
+  \item \code{app/config.json} now says \code{"model": "saathi"} and \code{"customModel": true}, so my own Saathi (Start AI Therapist.cmd) uses the fine-tuned model.
+  \item The release was rebuilt with \code{saathi} and the search model inside, the code bundled into one file, plus the installer, the uninstaller and the how-to guide. It was tested end to end: install, a crisis message, session notes, uninstall.
+\end{itemize}
+
+\textbf{What I have now:}
+
+\begin{tabularx}{\textwidth}{@{}p{6.2cm}L@{}}
+\toprule
+\textbf{Thing} & \textbf{Where} \\
+\midrule
+My Saathi, fully offline & \code{D:\bs Coding\bs ai-therapist}, started with Start AI Therapist.cmd \\
+My notes, untouched & \code{therapist-data/} \\
+The release for my other PC & \code{release\bs Saathi-windows.zip} (4.1 GB), installed with Install Saathi.cmd \\
+The fine-tuned model & In Ollama as \code{saathi}, and inside the release \\
+Test results for every version & \code{eval/results/} \\
+The whole training pipeline, repeatable & \code{training/} and the two Kaggle notebooks \\
+The README with every phase ticked & \code{README.md} \\
+\bottomrule
+\end{tabularx}
+
+\textbf{Cleaned up:} the trial model and its files, the downloaded copy of the final model file (it lives in Ollama now), yesterday's base model \code{qwen3.5:4b}, and the old test zip. The Gemma grader stays, because every future change needs it for testing.
+
+The only thing that ever left my laptop was public training data on Kaggle. Everything about me stays in one folder I can read, copy and move, and on my shared PC, the app and my notes sit inside my own Windows user folder.
+
+\end{document}

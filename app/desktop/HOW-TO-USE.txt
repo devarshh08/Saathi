@@ -1,0 +1,120 @@
+HOW TO USE SAATHI
+=================
+
+Saathi is a private counselling companion you can talk things through with. It runs
+entirely on your own computer: nothing you write leaves it, and it works with Wi-Fi off.
+It remembers your past sessions through notes it keeps in a folder you choose.
+
+Saathi is an AI, not a therapist or doctor, and it can make mistakes. It is not for
+emergencies. If you are thinking about ending your life or are in danger:
+  India: Tele-MANAS 14416 or 1-800-891-4416 (free, 24 hours), emergency 112,
+         Vandrevala Foundation +91 9999 666 555
+  Elsewhere: your local emergency number, or find a crisis line at findahelpline.com
+
+
+WHAT YOU NEED
+-------------
+- Windows 10 or 11
+- 16 GB of memory recommended (8 GB works, but replies are slower)
+- About 10 GB of free disk space while installing, about 5 GB afterwards
+- A graphics card makes replies faster but isn't needed
+
+
+INSTALLING
+----------
+1. Unzip Saathi-windows.zip anywhere (for example, your Downloads folder).
+2. Open the unzipped Saathi folder and double-click "Install Saathi.cmd".
+   If Windows says "Windows protected your PC", click "More info", then "Run anyway".
+3. Wait a minute or two while it copies. Saathi opens by itself when it's done.
+4. Delete the unzipped folder and the zip file. You don't need them any more.
+
+Saathi installs into your own Windows user folder, for your Windows account only.
+Other people who use this computer with their own Windows accounts can't open it.
+Open Saathi any time with the Saathi shortcut on your Desktop or in the Start menu.
+
+
+THE FIRST TIME YOU OPEN IT
+--------------------------
+Saathi asks where to keep your data. Choose one:
+- Start fresh: pick an empty folder. A good choice is a new folder inside your
+  Documents, for example Documents\Saathi data. Folders in your own user folder can't
+  be opened by other people's Windows accounts on this PC.
+- Continue from another device: pick a Saathi data folder you copied from another
+  computer, and your history carries on (see "Using Saathi on another computer").
+
+
+A SESSION
+---------
+1. Rate how you're feeling, from 1 (very low) to 10 (very good), and click
+   "Start a session".
+2. Saathi greets you. From the second session on, it picks up from last time:
+   what you talked about, and how the things you agreed to try went.
+3. Write whatever is on your mind. Press Enter to send, Shift+Enter for a new line.
+   You can write in English, Hindi or Hinglish, and Saathi replies the same way.
+4. When you're done, click "End session", rate your mood again, and choose
+   "End session and write notes". Saathi writes notes on the session, adds anything
+   you agreed to try to your homework list, and updates your profile.
+
+If you close Saathi in the middle of a session, it's still there next time:
+choose "Continue that session", or "End it and write notes".
+
+
+WHAT ELSE YOU CAN DO
+--------------------
+- Case file (top left): your past sessions, each with your mood at the start and end,
+  Saathi's notes and the full conversation; your homework checklist (tick things off
+  as you do them); and "Your profile", the summary Saathi keeps about you.
+- Exercises (in the Case file): short guides to techniques such as worry time,
+  thought records, grounding, slow breathing, problem solving and a safety plan.
+  Saathi also suggests one in a session when it fits, and asks before starting.
+- Breathing: click the glowing circle at the top for a one-minute guided breathing
+  exercise.
+- Need help now (top right): helpline numbers, any time.
+- If something you write suggests you might be at risk, Saathi shows the helpline
+  numbers straight away and gently checks that you're safe.
+- Under a reply, a small "Related:" line shows which exercise or guide Saathi drew on.
+
+
+YOUR DATA
+---------
+Everything Saathi knows about you is in your data folder, as plain text files you can
+open and read: your profile, every session's conversation and notes, your homework
+and your mood log. Nothing is sent anywhere.
+
+- To see or change the folder: Case file > Data folder.
+- To delete everything: close Saathi and delete your data folder.
+
+
+USING SAATHI ON ANOTHER COMPUTER
+--------------------------------
+1. Install Saathi on the other computer the same way.
+2. Copy your whole data folder there (USB stick, cloud drive, and so on).
+3. Open Saathi on the new computer, choose "Continue from another device", and pick
+   the copied folder. Your sessions, notes and homework carry on.
+
+Use the folder on one computer at a time. If it was open on another computer in the
+last few minutes, Saathi warns you before opening it, so the two copies don't
+overwrite each other.
+
+
+UPDATING
+--------
+Unzip the new version and run its "Install Saathi.cmd". It replaces the app and
+leaves your data folder exactly as it is.
+
+
+UNINSTALLING
+------------
+Double-click "Uninstall Saathi.cmd" (it's in the zip, and in the installed Saathi
+folder), then press Y. This removes the app and its shortcuts. Your data folder is
+not deleted: delete it yourself if you want everything gone.
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+- The first reply after opening Saathi takes 15 to 30 seconds while it gets ready.
+  After that, replies take a few seconds.
+- "Saathi's model is missing": your copy is incomplete. Get a fresh copy of the zip
+  and install again. Your data folder isn't affected.
+- Saathi doesn't open: close it (if a Saathi window is open), wait a minute, and open
+  it again from the shortcut.

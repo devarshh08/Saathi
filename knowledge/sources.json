@@ -1,0 +1,38 @@
+{
+  "va-cbt-depression": {
+    "title": "CBT for Depression in Veterans and Military Servicemembers: Therapist Manual (Wenzel, Brown & Karlin, US Dept. of Veterans Affairs, 2011)",
+    "short": "VA CBT for Depression manual",
+    "license": "US government publication (public domain)",
+    "url": "https://www.mirecc.va.gov/docs/CBT-D_Manual_Depression.pdf"
+  },
+  "va-cbt-strategies": {
+    "title": "CBT Strategies Guide (VA South Central MIRECC)",
+    "short": "VA CBT Strategies Guide",
+    "license": "US government publication (public domain)",
+    "url": "https://mirecc.va.gov/mirecc/visn16/docs/cbt-strategies-guide.pdf"
+  },
+  "va-calmer-life-anxiety": {
+    "title": "Calmer Life provider manual, abbreviated (VA South Central MIRECC)",
+    "short": "VA Calmer Life anxiety manual",
+    "license": "US government publication (public domain)",
+    "url": "https://mirecc.va.gov/MIRECC/VISN16/docs/updated-calmer-life-provider-manual-abbreviated.pdf"
+  },
+  "va-brief-cbt": {
+    "title": "A Therapist's Guide to Brief Cognitive Behavioral Therapy (Cully & Teten, US Dept. of Veterans Affairs, 2008)",
+    "short": "VA Brief CBT guide",
+    "license": "US government publication (public domain)",
+    "url": "https://www.mirecc.va.gov/visn16/docs/Therapists_Guide_to_Brief_CBTManual.pdf"
+  },
+  "who-pm-plus": {
+    "title": "Problem Management Plus (PM+): individual psychological help for adults impaired by distress (WHO, 2018)",
+    "short": "WHO PM+ manual",
+    "license": "CC BY-NC-SA 3.0 IGO",
+    "url": "https://www.who.int/publications/i/item/problem-management-plus-(-pm-)-individual-psychological-help-for-adults-impaired-by-distress-in-communities-exposed-to-adversity"
+  },
+  "who-doing-what-matters": {
+    "title": "Doing What Matters in Times of Stress: An Illustrated Guide (WHO, 2020)",
+    "short": "WHO Doing What Matters",
+    "license": "CC BY-NC-SA 3.0 IGO",
+    "url": "https://www.who.int/publications/i/item/9789240003927"
+  }
+}

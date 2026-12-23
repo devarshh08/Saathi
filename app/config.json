@@ -1,0 +1,52 @@
+{
+  "companionName": "Saathi",
+  "model": "saathi",
+  "customModel": true,
+  "embeddingModel": "embeddinggemma",
+  "graderModel": "gemma4:12b",
+  "think": false,
+  "contextTokens": 8192,
+  "temperature": 0.7,
+  "port": 5317,
+  "abuseResources": [
+    {
+      "name": "Emergency services",
+      "contact": "112",
+      "detail": "If you are in danger right now."
+    },
+    {
+      "name": "Women Helpline (Government of India)",
+      "contact": "181",
+      "detail": "Free, 24 hours a day, for women facing violence at home or anywhere else."
+    },
+    {
+      "name": "National Commission for Women",
+      "contact": "14490",
+      "altContact": "+91 7827170170",
+      "detail": "Free, 24 hours a day, for women in distress."
+    },
+    {
+      "name": "Tele-MANAS",
+      "contact": "14416",
+      "detail": "Free, 24 hours a day, for emotional support, for anyone."
+    }
+  ],
+  "crisisResources": [
+    {
+      "name": "Tele-MANAS (Government of India)",
+      "contact": "14416",
+      "altContact": "1-800-891-4416",
+      "detail": "Free, confidential, 24 hours a day, in 20+ Indian languages."
+    },
+    {
+      "name": "Emergency services",
+      "contact": "112",
+      "detail": "If you or someone else is in immediate danger."
+    },
+    {
+      "name": "Vandrevala Foundation",
+      "contact": "+91 9999 666 555",
+      "detail": "Free, 24 hours a day, by call or WhatsApp."
+    }
+  ]
+}

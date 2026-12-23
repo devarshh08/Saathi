@@ -1,0 +1,15 @@
+# Large or private: never commit these.
+models/
+therapist-data/
+knowledge/books/
+training/output/
+
+app/node_modules/
+app/dist/
+
+release/
+
+# Personal archives and model files (the model lives on Hugging Face)
+*.7z
+*.zip
+*.gguf
