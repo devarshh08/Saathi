@@ -21,21 +21,16 @@ from urllib.parse import unquote
 
 from pypdf import PdfReader
 
-# The characters JavaScript's \s matches (and trim() removes).
-WS = '\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff'
-_WS_CHARS = '\t\n\v\f\r \u00a0\u1680' + ''.join(chr(c) for c in range(0x2000, 0x200B)) + '\u2028\u2029\u202f\u205f\u3000\ufeff'
-_S = f'[{WS}]'
+from saathi.rag._js import js_trim
+from saathi.rag.chunking import Page, chunk_pages  # noqa: F401 (chunk_pages is used by saathi.kb.ingest)
 
-Page = dict  # {'page': int, 'text': str}
+# The characters JavaScript's \s matches (and trim() removes), without the brackets.
+WS = '\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff'
+_S = f'[{WS}]'
 
 # JavaScript's /i flag (without /u) only folds case between ASCII letters for these
 # ASCII patterns; Python's Unicode re.I would also let e.g. U+017F match 's'.
 _JS_I = re.I | re.ASCII
-
-
-def js_trim(s: str) -> str:
-    """String.prototype.trim(): strips exactly JavaScript's whitespace set."""
-    return s.strip(_WS_CHARS)
 
 
 def _utf16_len(s: str) -> int:
@@ -185,58 +180,7 @@ def _remove_repeated_lines(pages: list[Page]) -> list[Page]:
     ]
 
 
-_HYPHEN_BREAK = re.compile(r'([A-Za-z0-9_])-\n([A-Za-z0-9_])')
-_NEWLINE = re.compile(r'[ \t]*\n[ \t]*')
-_MULTI_WS = re.compile(rf'{_S}{{2,}}')
 _WS_RUN = re.compile(rf'{_S}+')
-# A sentence ends at . ! or ? (optionally followed by a closing quote or bracket)
-# and the next one starts with a capital letter, a quote or a bracket. Python's
-# look-behind must have a fixed width, hence the two alternatives.
-_SENTENCE_SPLIT = re.compile(rf'(?:(?<=[.!?])|(?<=[.!?]["\u201d\u2019)])){_S}+(?=[A-Z"\u201c\u2018(])')
-
-
-def chunk_pages(pages: list[Page], target: int = 220, overlap: int = 40) -> list[Page]:
-    """Splits pages into ~220-word passages that end on sentence boundaries, with a little overlap."""
-    sentences: list[dict] = []
-    for p in pages:
-        flat = _HYPHEN_BREAK.sub(r'\1\2', p['text'])  # re-join hyphenated words
-        flat = _NEWLINE.sub(' ', flat)
-        flat = js_trim(_MULTI_WS.sub(' ', flat))
-        for s in _SENTENCE_SPLIT.split(flat):
-            t = js_trim(s)
-            if t:
-                sentences.append({'page': p['page'], 'text': t, 'words': len(_WS_RUN.split(t))})
-
-    chunks: list[Page] = []
-    cur: list[dict] = []
-    words = 0
-
-    def flush() -> None:
-        nonlocal cur, words
-        if not cur:
-            return
-        chunks.append({'page': cur[0]['page'], 'text': ' '.join(s['text'] for s in cur)})
-        # Carry the last sentences over so ideas that span a boundary aren't cut in half.
-        keep: list[dict] = []
-        kw = 0
-        i = len(cur) - 1
-        while i >= 0 and kw < overlap:
-            keep.insert(0, cur[i])
-            kw += cur[i]['words']
-            i -= 1
-        cur = keep if kw < words else []
-        words = sum(s['words'] for s in cur)
-
-    for s in sentences:
-        if s['words'] > target * 2:
-            continue  # tables or garbled text
-        cur.append(s)
-        words += s['words']
-        if words >= target:
-            flush()
-    if words > 60:
-        flush()
-    return chunks
 
 
 _TOC = re.compile(r'\.{4,}|(?:\. ){4,}')

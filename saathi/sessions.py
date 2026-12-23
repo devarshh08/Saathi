@@ -332,39 +332,14 @@ async def _reply_events(
         yield ev
 
 
-_SPLIT_WS = re.compile(WS + '+')
-
-
 async def find_reference(text: str, history: list[dict[str, str]]) -> tuple[str | None, list[dict[str, Any]]]:
     """Looks up techniques and manual passages for this turn: (note for the model, sources to show).
 
-    Never blocks the reply on failure.
+    Delegates to the RAG pipeline (saathi.rag): the query is the message plus the right context
+    (see saathi.rag.query), messages under four words are not searched, and a failure never
+    blocks the reply.
     """
-    words = len(_SPLIT_WS.split(text))
-    if words < 4:
-        return None, []  # "ok", "thanks", "yes"
-    # A short reply ("yes, let's try that") answers whatever the companion just offered,
-    # so search with that. A medium one continues the person's previous message.
-    last_reply = next((m['content'] for m in reversed(history) if m['role'] == 'assistant'), None)
-    prev_user = next((m['content'] for m in reversed(history) if m['role'] == 'user'), None)
-    query = text
-    if words < 12 and last_reply:
-        query = f'{last_reply}\n{text}'
-    elif words < 25 and prev_user:
-        query = f'{prev_user}\n{text}'
-    # Same order as the JS: the sources are worked out (and shown) before the note is built,
-    # so they are still shown if building the note fails.
-    try:
-        hits = await K.retrieve(query)
-        sources = K.sources_for(hits)
-    except Exception as err:
-        print('Knowledge search failed:', err, file=sys.stderr)
-        return None, []
-    try:
-        return K.reference_note(hits), sources
-    except Exception as err:
-        print('Knowledge search failed:', err, file=sys.stderr)
-        return None, sources
+    return await K.get_pipeline().retrieve(text, history)
 
 
 def _tail_utf16(t: str, max_chars: int) -> str:

@@ -1,4 +1,5 @@
-# Saathi's Python dependencies, all pure Python (no compiled extensions).
+# Saathi's Python dependencies. All are pure Python except NumPy, whose official wheel
+# (compiled extensions plus OpenBLAS) is used for retrieval (saathi/rag).
 # Install into the project's virtual environment:
 #   python -m venv .venv
 #   .venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -6,3 +7,4 @@ starlette>=1.11.2    # web framework for the local HTTP API
 uvicorn>=0.58.0      # ASGI server (listens on 127.0.0.1 only)
 httpx>=0.29.0        # talks to the local Ollama server
 pypdf>=7.4.2         # reads PDFs when building the knowledge base
+numpy>=2.5           # vector search, BM25/TF-IDF and ranking maths in saathi/rag

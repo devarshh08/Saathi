@@ -19,7 +19,8 @@ user's own folder, which other users of the PC can't open.
 Package layout:
     Saathi/runtime/python/    the official embeddable Python (signed by the Python Software Foundation)
     Saathi/runtime/ollama/    ollama.exe + libraries (official build, signed by Ollama Inc.)
-    Saathi/app/lib/           the saathi package and its libraries, compiled (.pyc only)
+    Saathi/app/lib/           the saathi package and its libraries, compiled (.pyc only, plus NumPy's
+                              own compiled extensions, .pyd/.dll, from its official wheel)
     Saathi/app/saathi.ico     the shortcut icon
     Saathi/web/dist/          the interface
     Saathi/config.json
@@ -54,8 +55,14 @@ APP_MODULES = [
     '__init__', 'errors', 'config', 'prompts', 'safety', 'ollama', 'embed', 'knowledge',
     'casefile', 'datafolder', 'sessions', 'server', '__main__', 'launcher',
 ]
+# Subpackages of saathi the app needs at runtime (retrieval); every other subpackage stays out.
+APP_SUBPACKAGES = ['rag']
 # Libraries the server needs at runtime (pypdf is only for building the knowledge base).
-RUNTIME_LIBS = ['starlette', 'uvicorn', 'httpx']
+RUNTIME_LIBS = ['starlette', 'uvicorn', 'httpx', 'numpy']
+# The only top-level folders of app/lib allowed to hold compiled code (.pyd/.dll): NumPy and the
+# libraries its wheel bundles (OpenBLAS, the C++ runtime). Everything else ships as .pyc only.
+NATIVE_LIB_DIRS = {'numpy', 'numpy.libs'}
+NATIVE_SUFFIXES = {'.pyd', '.dll', '.so'}
 # In a .dist-info folder only these are kept: the licences and the package metadata.
 DIST_INFO_KEEP = {'METADATA', 'WHEEL', 'top_level.txt', 'entry_points.txt'}
 
@@ -207,15 +214,20 @@ def install_python(version: str, dest: Path) -> None:
 def build_lib(dest: Path) -> None:
     src = ROOT / 'saathi'
     missing = [m for m in APP_MODULES if not (src / f'{m}.py').exists()]
+    missing += [f'{p}/__init__' for p in APP_SUBPACKAGES if not (src / p / '__init__.py').exists()]
     if missing:
         raise SystemExit(f'saathi/ is missing: {", ".join(m + ".py" for m in missing)}')
     dest.mkdir(parents=True, exist_ok=True)
     pkg = dest / 'saathi'
     pkg.mkdir()
     # Every top-level module of the package (APP_MODULES at least, plus any small helper module they
-    # import); the subpackages (kb, evaluation) are development tools and stay out.
+    # import) and the runtime subpackages; the others (kb, evaluation) are development tools and stay out.
     for f in sorted(src.glob('*.py')):
         shutil.copy2(f, pkg / f.name)
+    for sub in APP_SUBPACKAGES:
+        (pkg / sub).mkdir()
+        for f in sorted((src / sub).glob('*.py')):
+            shutil.copy2(f, pkg / sub / f.name)
 
     # Same versions as the build interpreter has, so the package runs what was tested here.
     from importlib import metadata
@@ -236,6 +248,14 @@ def build_lib(dest: Path) -> None:
                 shutil.copytree(entry, dest / entry.name)
             else:
                 shutil.copy2(entry, dest / entry.name)
+
+    # Not needed to run NumPy: its test suites (~12 MB) and the C sources f2py uses to build Fortran
+    # extensions (a 'src' folder, which the safety checks below would reject).
+    numpy_dir = dest / 'numpy'
+    if numpy_dir.is_dir():
+        for extra in sorted({*numpy_dir.rglob('tests'), numpy_dir / 'f2py' / 'src'}):
+            if extra.is_dir():
+                shutil.rmtree(extra)
 
     # Keep only the licences and metadata of each library.
     for info in dest.glob('*.dist-info'):
@@ -335,15 +355,40 @@ def safety_checks() -> None:
     sources = [str(f) for f in lib.rglob('*') if f.is_file() and f.suffix.lower() in ('.py', '.pyi', '.pyw')]
     if sources:
         raise SystemExit(f'Python source files ended up in the package: {", ".join(sources[:10])}')
-    dev_tools = [str(d) for d in (lib / 'saathi').iterdir() if d.is_dir()]
+    dev_tools = [str(d) for d in (lib / 'saathi').iterdir() if d.is_dir() and d.name not in APP_SUBPACKAGES]
     if dev_tools:
         raise SystemExit(f'Development folders ended up in the package: {", ".join(dev_tools)}')
-    src_dirs = [str(d) for d in dirs if d.name in ('node_modules', 'src', '__pycache__')]
+    # (A library's licence files keep their source-tree layout inside its .dist-info folder, e.g.
+    # numpy-*.dist-info/licenses/numpy/_core/src/highway/LICENSE; only licences are kept there.)
+    src_dirs = [
+        str(d) for d in dirs
+        if d.name in ('node_modules', 'src', '__pycache__') and not any(part.endswith('.dist-info') for part in d.parts)
+    ]
     if src_dirs:
         raise SystemExit(f'Source folders ended up in the package: {", ".join(src_dirs)}')
     exes = [str(f) for f in lib.rglob('*.exe')]
     if exes:
         raise SystemExit(f'Programs ended up in app\\lib: {", ".join(exes)}')
+    # Compiled extensions are accepted only from NumPy's official wheel (they load under Smart App
+    # Control); anywhere else in app\lib they would be unexpected native code.
+    native = [
+        str(f) for f in lib.rglob('*')
+        if f.is_file() and f.suffix.lower() in NATIVE_SUFFIXES and f.relative_to(lib).parts[0] not in NATIVE_LIB_DIRS
+    ]
+    if native:
+        raise SystemExit(f'Unexpected compiled libraries ended up in app\\lib: {", ".join(native[:10])}')
+    if not (lib / 'numpy' / '__init__.pyc').exists():
+        raise SystemExit('NumPy is missing from app\\lib (the retrieval code needs it).')
+
+
+def _installed(name: str) -> bool:
+    from importlib import metadata
+
+    try:
+        metadata.version(name)
+        return True
+    except metadata.PackageNotFoundError:
+        return False
 
 
 def dry_run(config: dict, with_models: bool) -> None:
@@ -356,7 +401,9 @@ def dry_run(config: dict, with_models: bool) -> None:
         ('output folder', OUT, True),
         ('build Python', Path(sys.executable), True),
         (f'embeddable Python {version}', cached, cached.exists() or 'downloaded on first build'),
-        ('saathi package', ROOT / 'saathi', all((ROOT / 'saathi' / f'{m}.py').exists() for m in APP_MODULES)),
+        ('saathi package', ROOT / 'saathi', all((ROOT / 'saathi' / f'{m}.py').exists() for m in APP_MODULES)
+         and all((ROOT / 'saathi' / p / '__init__.py').exists() for p in APP_SUBPACKAGES)),
+        ('NumPy (bundled)', Path(sys.executable), _installed('numpy')),
         ('interface', WEB, (WEB / 'package.json').exists()),
         ('npm', Path(shutil.which('npm') or 'npm'), bool(shutil.which('npm'))),
         ('config', ROOT / 'config.json', True),
