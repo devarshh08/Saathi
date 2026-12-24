@@ -1,0 +1,37 @@
+Saathi includes or downloads the following. Saathi as a whole is for personal,
+non-commercial use (some training data below is licensed non-commercially).
+
+Runtimes
+- Python (Python Software Foundation License Version 2), Python Software Foundation.
+  https://www.python.org ; the official embeddable build for Windows.
+- Ollama (MIT licence), Ollama Inc. https://ollama.com ; includes llama.cpp/ggml (MIT).
+- NVIDIA CUDA runtime libraries, redistributed with Ollama under NVIDIA's licence terms.
+
+Models (downloaded on first run, or included)
+- Qwen3.5 4B, Alibaba Cloud Qwen team (Apache License 2.0).
+- EmbeddingGemma, Google (Gemma Terms of Use: https://ai.google.dev/gemma/terms).
+- If a fine-tuned Saathi model is included: it is a derivative of Qwen3.5 4B, trained partly
+  on ESConv (CC BY-NC 4.0, Liu et al. 2021), AnnoMI (Wu et al. 2022) and synthetic
+  conversations generated with Qwen3.5 27B (Apache 2.0). Non-commercial use only.
+
+Python libraries (the app server)
+- Starlette (BSD 3-Clause), Uvicorn (BSD 3-Clause), HTTPX (BSD 3-Clause),
+  httpcore (BSD 3-Clause), idna (BSD 3-Clause), click (BSD 3-Clause), h11 (MIT),
+  anyio (MIT), sniffio (MIT or Apache 2.0, if included), certifi (Mozilla Public
+  License 2.0), typing_extensions (Python Software Foundation License).
+- NumPy (BSD 3-Clause, with small parts under 0BSD, MIT, Zlib and CC0-1.0), NumPy Developers,
+  and what its official wheel bundles: OpenBLAS with LAPACK (BSD 3-Clause), the GCC runtime
+  library (GPL 3.0 or later with the GCC Runtime Library Exception) and the Microsoft C++
+  runtime (msvcp140, redistributable).
+  Their licence files are in app\lib\*.dist-info.
+
+Interface
+- React (MIT).
+- Fonts: Newsreader and Atkinson Hyperlegible (SIL Open Font License 1.1).
+
+Knowledge base
+- Exercise cards written for Saathi, based on established CBT, ACT, DBT and supportive
+  counselling techniques.
+- Passages from US Department of Veterans Affairs publications (public domain):
+  CBT for Depression in Veterans (Wenzel, Brown & Karlin, 2011); A Therapist's Guide to
+  Brief CBT (Cully & Teten, 2008); CBT Strategies Guide and Calmer Life manual (VA MIRECC).

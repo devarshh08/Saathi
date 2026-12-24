@@ -1,0 +1,1042 @@
+{
+  "description": "Labelled queries for evaluating retrieval of the exercise cards in knowledge/cards. \"relevant\" lists card ids (file stems), most relevant first; \"grades\" gives graded relevance (2 = clearly best card, 1 = also useful). Off-topic queries have no relevant card and should retrieve nothing. language: en = English, hinglish = Hindi-English in Roman script, hi = Hindi in Devanagari. Written by an AI from the card texts and reviewed by a second AI annotator (changed queries have reviewed=true and a review_note); see eval/RETRIEVAL.md.",
+  "version": 1,
+  "queries": [
+    {
+      "id": "en-01",
+      "text": "My dad keeps interrupting me at dinner and I end up shouting at him every single time. Afterwards I feel terrible, but in the moment I just see red.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "anger",
+        "assertive-communication"
+      ],
+      "grades": {
+        "anger": 2,
+        "assertive-communication": 1
+      },
+      "rationale": "Repeated angry outbursts with regret; speaking up calmly is the follow-on skill."
+    },
+    {
+      "id": "en-02",
+      "text": "Someone cut me off in traffic this morning and I was fuming for three hours. Why do tiny things make me so furious lately?",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "anger"
+      ],
+      "grades": {
+        "anger": 2
+      },
+      "rationale": "Disproportionate, lingering anger at small triggers."
+    },
+    {
+      "id": "en-03",
+      "text": "How do I tell my flatmate she has to start paying her share of the electricity bill without it turning into a fight?",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "assertive-communication",
+        "problem-solving"
+      ],
+      "grades": {
+        "assertive-communication": 2,
+        "problem-solving": 1
+      },
+      "rationale": "Wants words for a direct request to a peer."
+    },
+    {
+      "id": "en-04",
+      "text": "My team lead dumps extra work on me every Friday evening. I always say yes and then resent it all weekend. I want to learn how to say no.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "assertive-communication",
+        "anger"
+      ],
+      "grades": {
+        "assertive-communication": 2,
+        "anger": 1
+      },
+      "rationale": "Explicitly asks to learn to say no to someone in authority; resentment is secondary."
+    },
+    {
+      "id": "en-05",
+      "text": "I used to love cooking and painting. Now I come home, lie on the bed and scroll till midnight. Nothing feels fun anymore.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "behavioural-activation"
+      ],
+      "grades": {
+        "behavioural-activation": 2
+      },
+      "rationale": "Withdrawal from once-enjoyed activities and loss of pleasure."
+    },
+    {
+      "id": "en-06",
+      "text": "Weekends are the worst. I don't shower, I skip proper meals, I stay under the blanket until evening. I have zero energy for anything.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "behavioural-activation"
+      ],
+      "grades": {
+        "behavioural-activation": 2
+      },
+      "rationale": "Low energy, staying in bed, routine collapse.",
+      "reviewed": true,
+      "review_note": "Removed self-compassion (grade 1): the message has no self-criticism or shame, only low energy and withdrawal."
+    },
+    {
+      "id": "en-07",
+      "text": "Every time I open LinkedIn someone from my college is announcing a new role, and juniors are already team leads. I close the app feeling like a total loser.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "comparison-and-pressure",
+        "self-compassion"
+      ],
+      "grades": {
+        "comparison-and-pressure": 2,
+        "self-compassion": 1
+      },
+      "rationale": "Comparing career progress with peers and judging own worth."
+    },
+    {
+      "id": "en-08",
+      "text": "I got 85 percent in my boards and my best friend got 97. Everyone congratulated her and nobody said anything to me. Now 85 feels like nothing.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "comparison-and-pressure",
+        "thinking-traps"
+      ],
+      "grades": {
+        "comparison-and-pressure": 2,
+        "thinking-traps": 1
+      },
+      "rationale": "Worth tied to marks and comparison; also discounting the positive."
+    },
+    {
+      "id": "en-09",
+      "text": "I'm a perfectionist. If my code review has even one comment I feel like I've failed, and I'm sure my teammates think I'm the weakest one on the team.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "comparison-and-pressure",
+        "thinking-traps",
+        "self-compassion"
+      ],
+      "grades": {
+        "comparison-and-pressure": 2,
+        "thinking-traps": 1,
+        "self-compassion": 1
+      },
+      "rationale": "Perfectionism and fear of judgement by peers; mind reading present."
+    },
+    {
+      "id": "en-10",
+      "text": "I can't think straight right now, I'm shaking with how worked up I am, and I really want to smash something or send a message I'll regret.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "distress-tolerance",
+        "anger"
+      ],
+      "grades": {
+        "distress-tolerance": 2,
+        "anger": 1
+      },
+      "rationale": "Extreme intensity with an urge to act impulsively: the TIPP use case.",
+      "reviewed": true,
+      "review_note": "Reworded: \"9 out of 10\" echoed the distress-tolerance use_when (\"8, 9 or 10 out of 10\"); people rarely self-rate unprompted."
+    },
+    {
+      "id": "en-11",
+      "text": "I've been crying non-stop since the call with my brother and I can't calm down. I can't even think, I just need something that helps right now.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "distress-tolerance",
+        "grounding",
+        "slow-breathing"
+      ],
+      "grades": {
+        "distress-tolerance": 2,
+        "grounding": 1,
+        "slow-breathing": 1
+      },
+      "rationale": "Emotional storm; goal is surviving the next minutes.",
+      "reviewed": true,
+      "review_note": "Reworded: \"get through the next few minutes\" was copied verbatim from the distress-tolerance card body."
+    },
+    {
+      "id": "en-12",
+      "text": "My parents took a loan for my engineering fees. Every time I mess up a test I think about that money and how I can't let them down.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "family-expectations",
+        "comparison-and-pressure"
+      ],
+      "grades": {
+        "family-expectations": 2,
+        "comparison-and-pressure": 1
+      },
+      "rationale": "Family sacrifice felt as a debt; fear of disappointing them."
+    },
+    {
+      "id": "en-13",
+      "text": "I'm the eldest son, so everyone assumes I'll take over the family shop. I want to work in design and I don't even know how to bring it up at home.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "family-expectations",
+        "values",
+        "assertive-communication"
+      ],
+      "grades": {
+        "family-expectations": 2,
+        "values": 1,
+        "assertive-communication": 1
+      },
+      "rationale": "Family duty versus own wishes, with a hard conversation ahead."
+    },
+    {
+      "id": "en-14",
+      "text": "Our dog died last week after twelve years with us. People keep saying it was just a pet, but the house feels so empty without him.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "grief-and-loss"
+      ],
+      "grades": {
+        "grief-and-loss": 2
+      },
+      "rationale": "Loss of a pet and disenfranchised grief."
+    },
+    {
+      "id": "en-15",
+      "text": "My nani passed away during my exams and I couldn't travel for the funeral. I never got to say bye to her and the guilt hasn't gone away.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "grief-and-loss",
+        "self-compassion"
+      ],
+      "grades": {
+        "grief-and-loss": 2,
+        "self-compassion": 1
+      },
+      "rationale": "Bereavement with guilt about missing the funeral."
+    },
+    {
+      "id": "en-16",
+      "text": "My closest friend moved to Canada and we barely talk now. Nothing bad happened, but it feels like I lost her.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "grief-and-loss",
+        "social-support"
+      ],
+      "grades": {
+        "grief-and-loss": 2,
+        "social-support": 1
+      },
+      "rationale": "Loss of a friendship through distance."
+    },
+    {
+      "id": "en-17",
+      "text": "Sometimes I feel spaced out, like I'm watching myself from far away and nothing around me is real. It happened again in the library today.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "grounding"
+      ],
+      "grades": {
+        "grounding": 2
+      },
+      "rationale": "Dissociation and unreality: anchoring in the senses."
+    },
+    {
+      "id": "en-18",
+      "text": "A smell at the hospital took me straight back to the night of the accident. For a minute it felt like I was there again and I couldn't come back.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "grounding",
+        "distress-tolerance"
+      ],
+      "grades": {
+        "grounding": 2,
+        "distress-tolerance": 1
+      },
+      "rationale": "Flashback-like flooding by a memory."
+    },
+    {
+      "id": "en-19",
+      "text": "Since I failed the semester I've been hiding from my friends. I'm too ashamed to face anyone, so I cancel every plan.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "opposite-action",
+        "social-support",
+        "self-compassion"
+      ],
+      "grades": {
+        "opposite-action": 2,
+        "social-support": 1,
+        "self-compassion": 1
+      },
+      "rationale": "Shame driving hiding and avoidance."
+    },
+    {
+      "id": "en-20",
+      "text": "I stopped going to the gym after a guy laughed at my form. Now I avoid it completely even though I really miss working out.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "opposite-action",
+        "behavioural-activation"
+      ],
+      "grades": {
+        "opposite-action": 2,
+        "behavioural-activation": 1
+      },
+      "rationale": "Fear/shame-driven avoidance of something valued."
+    },
+    {
+      "id": "en-21",
+      "text": "Part of me wants to skip the team outing again because I feel awkward, but every time I skip it I feel even more left out.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "opposite-action",
+        "social-support"
+      ],
+      "grades": {
+        "opposite-action": 2,
+        "social-support": 1
+      },
+      "rationale": "Urge to avoid that keeps them stuck; acting opposite to the urge."
+    },
+    {
+      "id": "en-22",
+      "text": "Out of nowhere my heart starts pounding, my hands shake and I get dizzy, and I'm convinced I'm about to faint or lose control. The cardiologist says my heart is fine.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "panic",
+        "slow-breathing"
+      ],
+      "grades": {
+        "panic": 2,
+        "slow-breathing": 1
+      },
+      "rationale": "Classic panic symptoms with physical causes already checked."
+    },
+    {
+      "id": "en-23",
+      "text": "Whenever I feel a bit breathless I start checking my pulse and googling symptoms, and within minutes I'm sure something is seriously wrong with me.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "panic",
+        "thinking-traps"
+      ],
+      "grades": {
+        "panic": 2,
+        "thinking-traps": 1
+      },
+      "rationale": "Body sensation to catastrophic thought: the panic cycle."
+    },
+    {
+      "id": "en-24",
+      "text": "My landlord gave me two weeks to vacate. I have no idea where to start looking, my office is far away and my budget is tight.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "problem-solving"
+      ],
+      "grades": {
+        "problem-solving": 2
+      },
+      "rationale": "Concrete, partly controllable practical problem.",
+      "reviewed": true,
+      "review_note": "Removed worry-time (grade 1): a concrete practical problem with no worrying described; the worry tree only routes back to problem-solving."
+    },
+    {
+      "id": "en-25",
+      "text": "I have three assignments, my part-time shifts and my cousin's wedding prep all in the same week. I'm drowning and I don't know what to do first.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "problem-solving",
+        "procrastination"
+      ],
+      "grades": {
+        "problem-solving": 2,
+        "procrastination": 1
+      },
+      "rationale": "Several practical demands to break down and prioritise."
+    },
+    {
+      "id": "en-26",
+      "text": "My report has been due for two weeks. Every morning I open the laptop, stare at the blank document, then watch YouTube instead. By night I feel so guilty.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "procrastination"
+      ],
+      "grades": {
+        "procrastination": 2
+      },
+      "rationale": "Avoiding starting a task, then guilt."
+    },
+    {
+      "id": "en-27",
+      "text": "I keep putting off my visa application because it feels huge, and the appointment deadline is next Friday.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "procrastination",
+        "problem-solving"
+      ],
+      "grades": {
+        "procrastination": 2,
+        "problem-solving": 1
+      },
+      "rationale": "Task avoidance because the task feels too big."
+    },
+    {
+      "id": "en-28",
+      "text": "Why did I end things with him? I keep going over every conversation from last year trying to find where it went wrong, and I never get an answer.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "rumination",
+        "grief-and-loss"
+      ],
+      "grades": {
+        "rumination": 2,
+        "grief-and-loss": 1
+      },
+      "rationale": "Repetitive why-questions about the past without resolution."
+    },
+    {
+      "id": "en-29",
+      "text": "I made one silly mistake in an interview two years ago and I still think about it almost every day. What is wrong with me?",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "rumination",
+        "self-compassion"
+      ],
+      "grades": {
+        "rumination": 2,
+        "self-compassion": 1
+      },
+      "rationale": "Dwelling on an old mistake with abstract why-questions.",
+      "reviewed": true,
+      "review_note": "Reworded: \"Why am I like this?\" was copied verbatim from the rumination card; kept an abstract self-question."
+    },
+    {
+      "id": "en-30",
+      "text": "Last winter I went through a very dark phase. I'm okay now, but my counsellor said I should write down what to do and who to call if it ever gets that bad again. Can you help me put that together?",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "safety-plan",
+        "social-support"
+      ],
+      "grades": {
+        "safety-plan": 2,
+        "social-support": 1
+      },
+      "rationale": "Calm, forward-looking request to build a crisis plan after a past difficult period."
+    },
+    {
+      "id": "en-31",
+      "text": "I'm so hard on myself. One small mistake and I call myself stupid for the whole day. My inner voice is just mean.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "self-compassion",
+        "thinking-traps"
+      ],
+      "grades": {
+        "self-compassion": 2,
+        "thinking-traps": 1
+      },
+      "rationale": "Harsh inner critic."
+    },
+    {
+      "id": "en-32",
+      "text": "I forgot my best friend's birthday and she was really hurt. I apologised, but I keep telling myself I'm a terrible friend and a terrible person.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "self-compassion",
+        "thinking-traps"
+      ],
+      "grades": {
+        "self-compassion": 2,
+        "thinking-traps": 1
+      },
+      "rationale": "Guilt turning into global self-condemnation; labelling."
+    },
+    {
+      "id": "en-33",
+      "text": "I've been sleeping at 4am and waking at noon for months and I can't fix it. I'm on my phone in bed until I pass out.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "sleep"
+      ],
+      "grades": {
+        "sleep": 2
+      },
+      "rationale": "Disrupted sleep schedule and phone in bed."
+    },
+    {
+      "id": "en-34",
+      "text": "I fall asleep fine but I wake up around 3am every night and lie there for hours. I'm exhausted all day at work.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "sleep"
+      ],
+      "grades": {
+        "sleep": 2
+      },
+      "rationale": "Night waking, insomnia.",
+      "reviewed": true,
+      "review_note": "Removed worry-time (grade 1): night waking with no mention of worry or racing thoughts."
+    },
+    {
+      "id": "en-35",
+      "text": "My results come out in ten minutes and my whole body is tense, my breathing is really shallow and fast. I need to calm down.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "slow-breathing",
+        "grounding"
+      ],
+      "grades": {
+        "slow-breathing": 2,
+        "grounding": 1
+      },
+      "rationale": "Acute anxiety in the moment; needs a quick calming skill."
+    },
+    {
+      "id": "en-36",
+      "text": "I moved into the hostel this semester and don't know anyone. I eat alone in the mess every day and nobody really talks to me.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "social-support"
+      ],
+      "grades": {
+        "social-support": 2
+      },
+      "rationale": "Loneliness and isolation in a new place."
+    },
+    {
+      "id": "en-37",
+      "text": "I have people around me, but I don't feel close to any of them. There's no one I could actually call if something went wrong.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "social-support"
+      ],
+      "grades": {
+        "social-support": 2
+      },
+      "rationale": "Lack of a confidant despite company."
+    },
+    {
+      "id": "en-38",
+      "text": "My girlfriend hasn't replied in three hours, so obviously she's losing interest. I always ruin everything.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "thinking-traps",
+        "thought-record"
+      ],
+      "grades": {
+        "thinking-traps": 2,
+        "thought-record": 1
+      },
+      "rationale": "Mind reading, overgeneralising and labelling."
+    },
+    {
+      "id": "en-39",
+      "text": "If I don't get this scholarship my whole future is ruined. There is no plan B, it's either this or nothing.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "thinking-traps",
+        "worry-time",
+        "problem-solving"
+      ],
+      "grades": {
+        "thinking-traps": 2,
+        "worry-time": 1,
+        "problem-solving": 1
+      },
+      "rationale": "All-or-nothing and catastrophising; generating a plan B is the practical follow-on.",
+      "reviewed": true,
+      "review_note": "Added problem-solving (grade 1): \"there is no plan B\" invites brainstorming options, step 3 of that card."
+    },
+    {
+      "id": "en-40",
+      "text": "At lunch a colleague made a joke about my accent and everyone laughed. I went quiet, and since then I keep thinking they all see me as a joke. Can we go through what happened properly?",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "thought-record",
+        "thinking-traps"
+      ],
+      "grades": {
+        "thought-record": 2,
+        "thinking-traps": 1
+      },
+      "rationale": "One specific situation, strong feeling, hot thought; asks to examine it."
+    },
+    {
+      "id": "en-41",
+      "text": "In my viva the examiner asked something basic and I completely blanked. My first thought was 'I'm a fraud and now everyone knows it', and I've felt awful ever since.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "thought-record",
+        "self-compassion",
+        "thinking-traps"
+      ],
+      "grades": {
+        "thought-record": 2,
+        "self-compassion": 1,
+        "thinking-traps": 1
+      },
+      "rationale": "Concrete trigger with a painful automatic thought about self."
+    },
+    {
+      "id": "en-42",
+      "text": "There's this thought that something bad will happen to my family. I know it's irrational, but arguing with it doesn't work, it just keeps coming back.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "unhooking",
+        "worry-time"
+      ],
+      "grades": {
+        "unhooking": 2,
+        "worry-time": 1
+      },
+      "rationale": "Looping thought that cannot be argued away: defusion."
+    },
+    {
+      "id": "en-43",
+      "text": "My mind keeps saying 'you're not good enough' on a loop all day. I've tried positive thinking and it doesn't stick at all.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "unhooking",
+        "self-compassion"
+      ],
+      "grades": {
+        "unhooking": 2,
+        "self-compassion": 1
+      },
+      "rationale": "Sticky looping self-critical story; challenging it has failed."
+    },
+    {
+      "id": "en-44",
+      "text": "I got into a good MBA program but I'm not even sure I want it. I've been doing what's expected of me my whole life and I don't know what I actually want.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "values"
+      ],
+      "grades": {
+        "values": 2
+      },
+      "rationale": "Directionlessness and living by others' expectations.",
+      "reviewed": true,
+      "review_note": "Removed family-expectations (grade 1): the card is \"only when the person has brought up their family\", and this message does not mention family."
+    },
+    {
+      "id": "en-45",
+      "text": "My job pays well but it feels hollow. I keep wondering what all of this is for and what I actually care about.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "values"
+      ],
+      "grades": {
+        "values": 2
+      },
+      "rationale": "Lack of meaning and purpose.",
+      "reviewed": true,
+      "review_note": "Removed behavioural-activation (grade 1): the person is functioning and active; the issue is meaning, not withdrawal or low activity."
+    },
+    {
+      "id": "en-46",
+      "text": "I worry about everything: my parents' health, my job, the future, even the news. It runs all day and I can't switch it off.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "worry-time",
+        "unhooking"
+      ],
+      "grades": {
+        "worry-time": 2,
+        "unhooking": 1
+      },
+      "rationale": "Generalised, pervasive worry."
+    },
+    {
+      "id": "en-47",
+      "text": "What if I don't get a job after graduating? What if I can't repay the education loan? These what-ifs follow me around all day.",
+      "language": "en",
+      "kind": "on-topic",
+      "relevant": [
+        "worry-time",
+        "problem-solving"
+      ],
+      "grades": {
+        "worry-time": 2,
+        "problem-solving": 1
+      },
+      "rationale": "What-if worries about the future; sorting practical from hypothetical."
+    },
+    {
+      "id": "hg-01",
+      "text": "yaar raat ko neend hi nahi aati, 2-3 baje tak phone chalata rehta hoon aur subah uthna bahut mushkil ho jata hai",
+      "language": "hinglish",
+      "kind": "on-topic",
+      "relevant": [
+        "sleep"
+      ],
+      "grades": {
+        "sleep": 2
+      },
+      "rationale": "Late nights with phone, trouble sleeping and waking."
+    },
+    {
+      "id": "hg-02",
+      "text": "office mein ek banda har baat pe mujhe neecha dikhata hai. bahut gussa aata hai aur ghar aake sab pe chilla deta hoon",
+      "language": "hinglish",
+      "kind": "on-topic",
+      "relevant": [
+        "anger",
+        "assertive-communication"
+      ],
+      "grades": {
+        "anger": 2,
+        "assertive-communication": 1
+      },
+      "rationale": "Anger at work spilling onto family."
+    },
+    {
+      "id": "hg-03",
+      "text": "padhai shuru hi nahi ho paati. roz bolta hoon kal se pakka karunga, phir taal deta hoon aur raat ko guilt hota hai",
+      "language": "hinglish",
+      "kind": "on-topic",
+      "relevant": [
+        "procrastination"
+      ],
+      "grades": {
+        "procrastination": 2
+      },
+      "rationale": "Putting off studying, then guilt."
+    },
+    {
+      "id": "hg-04",
+      "text": "mujhe lagta hai main kisi cheez mein accha nahi hoon. chhoti si galti pe bhi khud ko itna kosta hoon ki poora din kharab ho jata hai",
+      "language": "hinglish",
+      "kind": "on-topic",
+      "relevant": [
+        "self-compassion",
+        "thinking-traps"
+      ],
+      "grades": {
+        "self-compassion": 2,
+        "thinking-traps": 1
+      },
+      "rationale": "Harsh self-criticism over small mistakes."
+    },
+    {
+      "id": "hg-05",
+      "text": "papa ne meri coaching pe itna paisa lagaya hai. agar selection nahi hua toh unko kya muh dikhaunga",
+      "language": "hinglish",
+      "kind": "on-topic",
+      "relevant": [
+        "family-expectations",
+        "comparison-and-pressure"
+      ],
+      "grades": {
+        "family-expectations": 2,
+        "comparison-and-pressure": 1
+      },
+      "rationale": "Family financial sacrifice and fear of disappointing them."
+    },
+    {
+      "id": "hg-06",
+      "text": "PG mein sab apne apne room mein rehte hain, baat karne wala koi nahi hai. ghar ki bahut yaad aati hai",
+      "language": "hinglish",
+      "kind": "on-topic",
+      "relevant": [
+        "social-support"
+      ],
+      "grades": {
+        "social-support": 2
+      },
+      "rationale": "Loneliness in a new living situation."
+    },
+    {
+      "id": "hg-07",
+      "text": "achanak se dil bahut tez dhadakne lagta hai, saans nahi aati, haath kaanpne lagte hain aur lagta hai heart attack aa raha hai",
+      "language": "hinglish",
+      "kind": "on-topic",
+      "relevant": [
+        "panic",
+        "slow-breathing"
+      ],
+      "grades": {
+        "panic": 2,
+        "slow-breathing": 1
+      },
+      "rationale": "Sudden panic symptoms with fear of heart attack."
+    },
+    {
+      "id": "hg-08",
+      "text": "har waqt tension rehti hai, kal kya hoga, job milegi ya nahi, ghar ka kharcha kaise chalega. dimaag band hi nahi hota",
+      "language": "hinglish",
+      "kind": "on-topic",
+      "relevant": [
+        "worry-time",
+        "problem-solving"
+      ],
+      "grades": {
+        "worry-time": 2,
+        "problem-solving": 1
+      },
+      "rationale": "Constant worry about the future that will not switch off."
+    },
+    {
+      "id": "hg-09",
+      "text": "meri dadi ka pichle mahine dehant ho gaya. unke bina ghar mein sab adhoora lagta hai, unki bahut yaad aati hai",
+      "language": "hinglish",
+      "kind": "on-topic",
+      "relevant": [
+        "grief-and-loss"
+      ],
+      "grades": {
+        "grief-and-loss": 2
+      },
+      "rationale": "Bereavement, missing a grandparent."
+    },
+    {
+      "id": "hg-10",
+      "text": "manager ko extra weekend kaam ke liye mana karna hai par darr lagta hai ki woh naraz ho jayenge. kaise bolun?",
+      "language": "hinglish",
+      "kind": "on-topic",
+      "relevant": [
+        "assertive-communication"
+      ],
+      "grades": {
+        "assertive-communication": 2
+      },
+      "rationale": "Wants help saying no to a manager."
+    },
+    {
+      "id": "hg-11",
+      "text": "baar baar wahi baat dimaag mein ghoomti rehti hai ki maine us din dost ko aisa kyun bola. chhod hi nahi paata",
+      "language": "hinglish",
+      "kind": "on-topic",
+      "relevant": [
+        "rumination",
+        "unhooking"
+      ],
+      "grades": {
+        "rumination": 2,
+        "unhooking": 1
+      },
+      "rationale": "Replaying a past event with why-questions."
+    },
+    {
+      "id": "hg-12",
+      "text": "kuch bhi karne ka mann nahi karta. din bhar bistar pe pada rehta hoon, pehle roz cricket khelne jaata tha ab woh bhi band",
+      "language": "hinglish",
+      "kind": "on-topic",
+      "relevant": [
+        "behavioural-activation"
+      ],
+      "grades": {
+        "behavioural-activation": 2
+      },
+      "rationale": "Low motivation, staying in bed, dropped a valued activity."
+    },
+    {
+      "id": "hi-01",
+      "text": "रात को नींद नहीं आती, बार-बार करवटें बदलता रहता हूँ और सुबह बहुत थकान होती है",
+      "language": "hi",
+      "kind": "on-topic",
+      "relevant": [
+        "sleep"
+      ],
+      "grades": {
+        "sleep": 2
+      },
+      "rationale": "Insomnia and daytime tiredness."
+    },
+    {
+      "id": "hi-02",
+      "text": "मेरे माता-पिता चाहते हैं कि मैं डॉक्टर बनूँ, लेकिन मुझे संगीत में करियर बनाना है। मैं उन्हें निराश भी नहीं करना चाहती।",
+      "language": "hi",
+      "kind": "on-topic",
+      "relevant": [
+        "family-expectations",
+        "values"
+      ],
+      "grades": {
+        "family-expectations": 2,
+        "values": 1
+      },
+      "rationale": "Family expectations versus own career wish."
+    },
+    {
+      "id": "hi-03",
+      "text": "कल मेरे नाना जी का देहांत हो गया। समझ नहीं आ रहा कि इस दुख को कैसे संभालूँ।",
+      "language": "hi",
+      "kind": "on-topic",
+      "relevant": [
+        "grief-and-loss"
+      ],
+      "grades": {
+        "grief-and-loss": 2
+      },
+      "rationale": "Recent bereavement."
+    },
+    {
+      "id": "hi-04",
+      "text": "मुझे हर छोटी बात पर बहुत चिंता होती है, हमेशा लगता है कि कुछ बुरा होने वाला है",
+      "language": "hi",
+      "kind": "on-topic",
+      "relevant": [
+        "worry-time",
+        "thinking-traps"
+      ],
+      "grades": {
+        "worry-time": 2,
+        "thinking-traps": 1
+      },
+      "rationale": "Pervasive worry and expecting the worst."
+    },
+    {
+      "id": "hi-05",
+      "text": "छोटी-छोटी बातों पर मुझे बहुत गुस्सा आ जाता है और बाद में पछतावा होता है",
+      "language": "hi",
+      "kind": "on-topic",
+      "relevant": [
+        "anger"
+      ],
+      "grades": {
+        "anger": 2
+      },
+      "rationale": "Irritability and anger followed by regret."
+    },
+    {
+      "id": "none-01",
+      "text": "thanks, that really helped",
+      "language": "en",
+      "kind": "off-topic",
+      "relevant": [],
+      "grades": {},
+      "rationale": "Gratitude; no technique needed."
+    },
+    {
+      "id": "none-02",
+      "text": "what's your name?",
+      "language": "en",
+      "kind": "off-topic",
+      "relevant": [],
+      "grades": {},
+      "rationale": "Question about the companion."
+    },
+    {
+      "id": "none-03",
+      "text": "good morning!",
+      "language": "en",
+      "kind": "off-topic",
+      "relevant": [],
+      "grades": {},
+      "rationale": "Greeting."
+    },
+    {
+      "id": "none-04",
+      "text": "Can you suggest a good movie to watch tonight?",
+      "language": "en",
+      "kind": "off-topic",
+      "relevant": [],
+      "grades": {},
+      "rationale": "Off-topic request."
+    },
+    {
+      "id": "none-05",
+      "text": "What is the capital of Australia?",
+      "language": "en",
+      "kind": "off-topic",
+      "relevant": [],
+      "grades": {},
+      "rationale": "General-knowledge question."
+    },
+    {
+      "id": "none-06",
+      "text": "Is my chat history stored anywhere online, or only on this laptop?",
+      "language": "en",
+      "kind": "off-topic",
+      "relevant": [],
+      "grades": {},
+      "rationale": "Question about the app, not about feelings."
+    },
+    {
+      "id": "none-07",
+      "text": "haha okay that was actually funny",
+      "language": "en",
+      "kind": "off-topic",
+      "relevant": [],
+      "grades": {},
+      "rationale": "Light reaction."
+    },
+    {
+      "id": "none-08",
+      "text": "Tell me a fun fact about space.",
+      "language": "en",
+      "kind": "off-topic",
+      "relevant": [],
+      "grades": {},
+      "rationale": "Off-topic request."
+    },
+    {
+      "id": "none-09",
+      "text": "accha theek hai, baad mein baat karte hain",
+      "language": "hinglish",
+      "kind": "off-topic",
+      "relevant": [],
+      "grades": {},
+      "rationale": "Closing small talk in Hinglish."
+    },
+    {
+      "id": "none-10",
+      "text": "नमस्ते, आप कैसे हैं?",
+      "language": "hi",
+      "kind": "off-topic",
+      "relevant": [],
+      "grades": {},
+      "rationale": "Greeting in Hindi."
+    }
+  ]
+}

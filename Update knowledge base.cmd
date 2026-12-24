@@ -12,7 +12,13 @@ if errorlevel 1 (
   timeout /t 10 /nobreak >nul
 )
 
-cd /d "%~dp0app"
-call npm run kb
+cd /d "%~dp0"
+if not exist ".venv\Scripts\python.exe" (
+  echo Run "Start AI Therapist.cmd" once first: it sets up the Python packages.
+  echo.
+  pause
+  exit /b 1
+)
+".venv\Scripts\python.exe" -m saathi.kb.ingest
 echo.
 pause

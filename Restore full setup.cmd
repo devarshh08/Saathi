@@ -6,15 +6,25 @@ cd /d "%~dp0"
 echo.
 echo  Rebuilds the full Saathi setup in this folder:
 echo    models\   the fine-tuned saathi model (from Hugging Face), the search model and the grader
-echo    app\      packages installed and the interface built
+echo    .venv\    the app's Python packages
+echo    web\      the interface, built
 echo    release\  Saathi-windows.zip, the installer package
-echo  Needs Ollama (ollama.com), Node.js 22 or newer (nodejs.org), an internet connection,
-echo  and about 25 GB of free space while it runs (about 15 GB when done).
+echo  Needs Ollama (ollama.com), Python 3.11 or newer (python.org), Node.js 22 or newer
+echo  (nodejs.org), an internet connection, and about 25 GB of free space while it runs
+echo  (about 15 GB when done).
 echo.
 
 set "OLLAMA=%LOCALAPPDATA%\Programs\Ollama\ollama.exe"
 if not exist "%OLLAMA%" (
   echo  Ollama isn't installed. Install it from https://ollama.com, then run this again.
+  pause
+  exit /b 1
+)
+set "PY="
+py -3 -c "import sys; sys.exit(sys.version_info < (3, 11))" >nul 2>&1 && set "PY=py -3"
+if not defined PY python -c "import sys; sys.exit(sys.version_info < (3, 11))" >nul 2>&1 && set "PY=python"
+if not defined PY (
+  echo  Python 3.11 or newer isn't installed. Install it from https://www.python.org, then run this again.
   pause
   exit /b 1
 )
@@ -52,17 +62,21 @@ if errorlevel 1 goto :fail
 "%OLLAMA%" pull gemma4:12b
 if errorlevel 1 goto :fail
 
-echo  [4/5] Installing the app's packages and building the interface...
-pushd app
+echo  [4/5] Installing the app's Python packages and building the interface...
+if not exist ".venv\Scripts\python.exe" %PY% -m venv .venv
+if errorlevel 1 goto :fail
+".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -r requirements.txt
+if errorlevel 1 goto :fail
+pushd web
 call npm install --no-audit --no-fund
-if errorlevel 1 goto :failapp
+if errorlevel 1 goto :failweb
 call npm run build
-if errorlevel 1 goto :failapp
+if errorlevel 1 goto :failweb
+popd
 
 echo  [5/5] Building the installer package (release\Saathi-windows.zip)...
-node desktop\build.mjs --with-models --zip
-if errorlevel 1 goto :failapp
-popd
+".venv\Scripts\python.exe" desktop\build.py --with-models --zip
+if errorlevel 1 goto :fail
 
 call :stop
 echo.
@@ -73,7 +87,7 @@ echo.
 pause
 exit /b 0
 
-:failapp
+:failweb
 popd
 :fail
 call :stop
